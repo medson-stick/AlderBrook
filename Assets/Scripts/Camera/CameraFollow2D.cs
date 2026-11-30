@@ -3,9 +3,19 @@ using UnityEngine;
 // Smoothly follows a target with SmoothDamp, optionally clamped to the map bounds.
 public class CameraFollow2D : MonoBehaviour
 {
+    [Header("Follow")]
+    [Tooltip("Transform the camera follows.")]
     [SerializeField] private Transform target;
+
+    [Tooltip("Approximate time for the camera to reach the target.")]
+    [Range(0f, 1f)]
     [SerializeField] private float smoothTime = 0.2f;
+
+    [Tooltip("Camera offset from the target. Z must stay negative for 2D.")]
     [SerializeField] private Vector3 offset = new Vector3(0f, 0f, -10f);
+
+    [Header("Bounds")]
+    [Tooltip("Optional map bounds used to clamp the camera inside the map.")]
     [SerializeField] private MapBounds2D mapBounds;
 
     private Vector3 currentVelocity = Vector3.zero;

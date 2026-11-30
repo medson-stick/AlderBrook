@@ -8,9 +8,16 @@ using UnityEngine.UI;
 public class InventorySlotUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     [Header("References")]
+    [Tooltip("Slot background image.")]
     [SerializeField] private Image background;
+
+    [Tooltip("Item icon image.")]
     [SerializeField] private Image icon;
+
+    [Tooltip("Stack amount label.")]
     [SerializeField] private TMP_Text amountText;
+
+    [Tooltip("Selection highlight image.")]
     [SerializeField] private Image selection;
 
     [Header("Colors")]
@@ -30,7 +37,7 @@ public class InventorySlotUI : MonoBehaviour, IPointerClickHandler, IBeginDragHa
         inventoryUI = owner;
     }
 
-    // Enables or disables mouse clicking/dragging on this slot.
+    // Enables or disables clicks on this slot.
     public void SetClickable(bool clickable)
     {
         if (background != null) background.raycastTarget = clickable;
@@ -48,7 +55,7 @@ public class InventorySlotUI : MonoBehaviour, IPointerClickHandler, IBeginDragHa
         if (inventoryUI != null) inventoryUI.BeginDrag(slotIndex);
     }
 
-    // Required so the EventSystem treats this slot as draggable; the visual follows the mouse.
+    // Needed for drag events; the visual follows the mouse.
     public void OnDrag(PointerEventData eventData) { }
 
     // Drag-and-drop: drop the held stack on whatever slot is under the cursor.

@@ -7,21 +7,37 @@ public class DayManager : MonoBehaviour
     public static DayManager Instance { get; private set; }
 
     [Header("Day Settings")]
+    [Tooltip("Day number shown when the scene starts.")]
     [SerializeField] private int startingDay = 1;
+
+    [Tooltip("Hour of the day when the player wakes up.")]
     [SerializeField] private int dayStartHour = 6;
+
+    [Tooltip("Hour that ends the day and triggers the sleep transition.")]
     [SerializeField] private int dayEndHour = 26;
+
+    [Tooltip("Real seconds per in-game minute. Zero stops the clock.")]
+    [Range(0f, 10f)]
     [SerializeField] private float secondsPerGameMinute = 1f;
 
     [Header("Day Transition")]
+    [Tooltip("Seconds for the fade out and fade in during a day change.")]
+    [Range(0f, 3f)]
     [SerializeField] private float fadeDuration = 0.5f;
 
-    public int CurrentDay { get; private set; }
-    public int CurrentHour { get; private set; }
-    public int CurrentMinute { get; private set; }
+    [Header("Scene References")]
+    [Tooltip("Optional fade overlay. Found in the scene when left empty.")]
+    [SerializeField] private ScreenFader screenFader;
 
+    [Tooltip("Optional player controller disabled during the fade.")]
+    [SerializeField] private PlayerController playerController;
+
+    // Current day number, starting at startingDay.
+    public int CurrentDay { get; private set; }
+
+    private int currentHour;
+    private int currentMinute;
     private float minuteTimer;
-    private ScreenFader screenFader;
-    private PlayerController playerController;
     private bool isChangingDay;
 
     // Keeps only one DayManager alive and caches the fade and player.
@@ -34,16 +50,16 @@ public class DayManager : MonoBehaviour
         }
         Instance = this;
 
-        screenFader = FindFirstObjectByType<ScreenFader>();
-        playerController = FindFirstObjectByType<PlayerController>();
+        if (screenFader == null) screenFader = FindFirstObjectByType<ScreenFader>();
+        if (playerController == null) playerController = FindFirstObjectByType<PlayerController>();
     }
 
     // Sets the starting day and time.
     private void Start()
     {
         CurrentDay = startingDay;
-        CurrentHour = dayStartHour;
-        CurrentMinute = 0;
+        currentHour = dayStartHour;
+        currentMinute = 0;
         GameEvents.TimeChanged.Invoke();
     }
 
@@ -62,14 +78,14 @@ public class DayManager : MonoBehaviour
     // Adds one minute and rolls over hours and days.
     private void AddMinute()
     {
-        CurrentMinute++;
-        if (CurrentMinute >= 60)
+        currentMinute++;
+        if (currentMinute >= 60)
         {
-            CurrentMinute = 0;
-            CurrentHour++;
+            currentMinute = 0;
+            currentHour++;
         }
 
-        if (CurrentHour >= dayEndHour)
+        if (currentHour >= dayEndHour)
         {
             StartNewDay();
             return;
@@ -94,8 +110,8 @@ public class DayManager : MonoBehaviour
         if (screenFader != null) yield return screenFader.FadeOut(fadeDuration);
 
         CurrentDay++;
-        CurrentHour = dayStartHour;
-        CurrentMinute = 0;
+        currentHour = dayStartHour;
+        currentMinute = 0;
         minuteTimer = 0f;
         GameEvents.NewDay.Invoke(CurrentDay);
         GameEvents.TimeChanged.Invoke();
@@ -109,10 +125,10 @@ public class DayManager : MonoBehaviour
     // Returns the current time as a 12-hour clock string.
     public string GetTimeString()
     {
-        int displayHour = CurrentHour % 24;
+        int displayHour = currentHour % 24;
         int hour12 = displayHour % 12;
         if (hour12 == 0) hour12 = 12;
         string suffix = displayHour < 12 ? "AM" : "PM";
-        return $"{hour12}:{CurrentMinute:00} {suffix}";
+        return $"{hour12}:{currentMinute:00} {suffix}";
     }
 }

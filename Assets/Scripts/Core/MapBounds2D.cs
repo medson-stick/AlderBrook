@@ -6,24 +6,36 @@ using UnityEngine.Tilemaps;
 public class MapBounds2D : MonoBehaviour
 {
     [Header("Auto-fit")]
+    [Tooltip("Painted ground tilemap whose bounds define the walkable area.")]
     [SerializeField] private Tilemap groundTilemap;
+
+    [Tooltip("When enabled, the painted Ground bounds override the manual rectangle.")]
     [SerializeField] private bool useTilemapBounds = true;
 
     [Header("Map Rectangle (fallback / manual)")]
+    [Tooltip("Bottom-left corner used when the Ground tilemap is empty.")]
     [SerializeField] private Vector2 minBounds = new Vector2(-16f, -12f);
+
+    [Tooltip("Top-right corner used when the Ground tilemap is empty.")]
     [SerializeField] private Vector2 maxBounds = new Vector2(16f, 12f);
 
     [Header("Walls")]
+    [Tooltip("Builds four invisible collider walls around the map rectangle.")]
     [SerializeField] private bool buildWalls = true;
+
+    [Tooltip("Thickness of the invisible boundary walls.")]
+    [Range(0.1f, 5f)]
     [SerializeField] private float wallThickness = 1f;
 
     private Vector2 resolvedMin;
     private Vector2 resolvedMax;
 
+    // Bottom-left and top-right edges of the walkable rectangle.
     public Vector2 Min => resolvedMin;
     public Vector2 Max => resolvedMax;
-    public Vector2 Center => (resolvedMin + resolvedMax) * 0.5f;
-    public Vector2 Size => resolvedMax - resolvedMin;
+
+    private Vector2 Center => (resolvedMin + resolvedMax) * 0.5f;
+    private Vector2 Size => resolvedMax - resolvedMin;
 
     private const string WallRootName = "MapWalls";
 

@@ -14,23 +14,29 @@ public class ItemStack
 // The first row (slots 0-9) is also the hotbar.
 public class PlayerInventory : MonoBehaviour
 {
-    public const int Columns = 10;
-    public const int Rows = 3;
+    private const int Columns = 10;
+    private const int Rows = 3;
     public const int SlotCount = Columns * Rows;
     public const int HotbarSize = Columns;
 
+    // Single scene instance used by the UI and farming systems.
     public static PlayerInventory Instance { get; private set; }
 
     [Header("Starting Items")]
+    [Tooltip("Items placed into the first empty slots when the scene starts.")]
     [SerializeField] private List<ItemStack> startingItems = new List<ItemStack>();
 
+    [Header("Events")]
+    [Tooltip("Raised after any slot changes, add, remove, move, or swap.")]
     public UnityEvent onInventoryChanged = new UnityEvent();
 
+    // Fixed slot array. A null entry is an empty slot.
     private ItemStack[] slots = new ItemStack[SlotCount];
+
     private readonly List<ItemStack> nonEmptyItems = new List<ItemStack>();
 
     // Every stack that currently holds at least one item.
-    public List<ItemStack> Items
+    public IReadOnlyList<ItemStack> Items
     {
         get
         {
@@ -53,7 +59,6 @@ public class PlayerInventory : MonoBehaviour
         }
         Instance = this;
 
-        slots = new ItemStack[SlotCount];
         int index = 0;
         foreach (ItemStack stack in startingItems)
         {
@@ -109,6 +114,19 @@ public class PlayerInventory : MonoBehaviour
         return true;
     }
 
+    // True when the inventory can accept at least one of the item.
+    public bool CanAddItem(ItemData item)
+    {
+        if (item == null) return false;
+
+        foreach (ItemStack stack in slots)
+        {
+            if (stack != null && stack.item == item) return true;
+        }
+
+        return FindEmptySlot() >= 0;
+    }
+
     // Removes items if the inventory holds at least the requested amount.
     public bool RemoveItem(ItemData item, int amount)
     {
@@ -153,7 +171,7 @@ public class PlayerInventory : MonoBehaviour
     }
 
     // Returns the total amount of an item across every slot.
-    public int GetAmount(ItemData item)
+    private int GetAmount(ItemData item)
     {
         if (item == null) return 0;
 
@@ -165,7 +183,6 @@ public class PlayerInventory : MonoBehaviour
         return total;
     }
 
-    // Finds the first slot without an item.
     private int FindEmptySlot()
     {
         for (int i = 0; i < slots.Length; i++)

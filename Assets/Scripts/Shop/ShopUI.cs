@@ -4,16 +4,24 @@ using UnityEngine;
 public class ShopUI : MonoBehaviour
 {
     [Header("References")]
+    [Tooltip("Root panel hidden while the shop is closed.")]
     [SerializeField] private GameObject panel;
+
+    [Tooltip("Parent transform for rows the player can buy.")]
     [SerializeField] private Transform buyContent;
+
+    [Tooltip("Parent transform for rows the player can sell.")]
     [SerializeField] private Transform sellContent;
+
+    [Tooltip("Prefab used for one buy or sell row.")]
     [SerializeField] private ShopRowUI rowPrefab;
+
+    [Tooltip("Player controller disabled while the shop is open.")]
     [SerializeField] private PlayerController playerController;
 
     private Shop activeShop;
     private float previousTimeScale = 1f;
 
-    // Hides the shop panel at the start.
     private void Start()
     {
         if (panel != null) panel.SetActive(false);

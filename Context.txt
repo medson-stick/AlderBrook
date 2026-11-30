@@ -1,0 +1,343 @@
+ALDERBROOK - PROJECT CONTEXT
+Last updated: 2026-11-29 (compliance pass, comments simplified, optimization plan added)
+
+====================================================================
+0. HOW TO MAINTAIN THIS FILE (READ FIRST)
+====================================================================
+- This file is the living source of truth for the project. A new
+  contributor or AI assistant should be able to read it and understand
+  both what the game is and exactly where development currently stands.
+- UPDATE THIS FILE whenever code, scenes, assets, controls, or design
+  decisions change. Update it in the same change, not later.
+- Every update must keep these two things current:
+    1) OVERALL FUNCTION OF THE GAME: what the player is trying to do,
+       the core loop, which systems exist, and what is still planned.
+    2) CURRENT STATE OF THE GAME: what is actually built and working,
+       what is empty, broken, or deferred, and the next concrete step.
+- Write status honestly: mark items as implemented / in progress /
+  planned / legacy / broken. Never leave this file describing an older
+  version of the game.
+- Keep entries short and factual. Prefer file paths and menu names.
+
+====================================================================
+1. GAME OVERVIEW (overall function - keep this current)
+====================================================================
+- Solo independent-study prototype: a cozy 2D farming sim inspired by
+  Stardew Valley and Fields of Mistria (inspired by, not a 1-to-1
+  replica).
+- Overall function: the player works a farm, grows and harvests crops,
+  buys/sells at a shop, sleeps to advance days, and will travel between
+  scenes (farm -> town -> optionally a fishing beach). Mutated plant
+  chances are a planned twist.
+- Current core loop: move with WASD, select a tool/seed from the hotbar,
+  left-click a farm cell to till/water/plant, press E to harvest or use
+  objects, sleep in the bed to start the next day, and earn money at the
+  shop.
+- Farming is now implemented as a tile-based system (FarmSoil overlay +
+  per-cell FarmGrid), not as one GameObject per plot.
+- After this semester the plan is to expand the world, systems, and
+  interactions.
+- Content that already existed before the map work: brown farm plots,
+  a shop (press E at its base to open), and a bed (press E to fade to the
+  next day). The old plots have since been migrated to FarmSoil tiles.
+
+====================================================================
+2. CONTROLS (from Controls.txt)
+====================================================================
+WASD - move
+Left click - till, water, and plant seeds (while inventory is closed)
+E - interact with objects and shops
+1-0 - select hotbar slot
+Mouse wheel - cycle hotbar
+Tab - open/close inventory
+Drag item - hold left mouse on an item and drop it on another slot to swap
+Click item then click slot - alternative click-to-move
+
+====================================================================
+3. TECH / PROJECT SETUP
+====================================================================
+- Unity 6000.3.19f1 (Unity 6.3), URP 17.3.0 using the Universal (3D)
+  Renderer. Sprites use the URP Sprite-Unlit-Default material
+  (guid 9dfc825aed78fcd4ba02077103263b40).
+- Input System package. PlayerController uses PlayerInput callbacks
+  (OnMove), PlayerToolController uses OnAttack, and InventoryInput
+  receives the hotbar/inventory actions.
+- 2D Tilemap Editor package is installed (com.unity.2d.tilemap 1.0.0).
+  It was NOT installed originally; it is required for the Tile Palette.
+- TextMesh Pro is used for HUD/shop text. The imported TMP
+  "Examples & Extras" sample folder was removed (154 assets) to reduce
+  project size; only the runtime TMP fonts/shaders/resources remain.
+- Pixel art at 32 Pixels-Per-Unit. A 32x32 tile = 1 world unit (1x1).
+  Player sprite is 32x64. Existing soil sprites are 32x32.
+- Camera: orthographic, size 5, offset (0,0,-10), SmoothDamp follow.
+- Layers: 3 Player, 4 Water, 6 World, 7 Interactable, 8 Ground,
+  9 Entities (also 0 Default, 5 UI).
+- Active scene today: Assets/Scenes/SampleScene.unity (the farm).
+
+====================================================================
+4. THE "INFINITE WORLD" PROBLEM
+====================================================================
+- The world felt infinite because the camera used Solid Color (green)
+  clear flags and CameraFollow2D had no limits, there was no ground
+  object, and nothing stopped the player from walking forever.
+- Decision: build a fixed, bounded "set map" with Unity Tilemaps, plus
+  invisible boundary walls and camera clamping.
+
+====================================================================
+5. MAP ARCHITECTURE DECISION (KEEP IT SIMPLE)
+====================================================================
+- Use flat tilemaps per scene:
+    Ground    -> walkable terrain (grass, sidewalk, dirt). No collider.
+    Obstacles -> flat blocking terrain (water, low walls). Has colliders.
+    FarmSoil  -> the CHANGEABLE soil overlay (untilled/tilled/watered).
+- Ground is the "base map": paint it once and do not repaint it for
+  farming. Tilling and watering only swap tiles on FarmSoil, exactly
+  how Stardew overlays a dirt/tilled texture on top of the terrain.
+- Crops are spawned GameObjects above the soil (not painted tiles) so
+  they can use the IInteractive system and later Y-sort against the
+  player. Each crop object is created/removed by FarmGrid.
+- Tall / interactive objects (trees, rocks, buildings) will later be
+  prefab GameObjects, NOT painted into the tilemap, so they can Y-sort
+  against the player and use the IInteractive system. This is deferred
+  until it is actually needed.
+- Sorting orders: Ground -20, Obstacles -15, FarmSoil -10,
+  crop 0, player 0.
+- Water is painted on Obstacles so it blocks the player. Grass and
+  sidewalk are painted on Ground so they are walkable.
+- Grid origin convention: the farm setup shifts Grid to (-0.5,-0.5)
+  if Ground/Obstacles are still empty, so tile centers land on whole
+  world coordinates and match the existing sprite layout (player at
+  0,0 stands on a cell center).
+
+====================================================================
+6. WHAT WAS IMPLEMENTED (CODE)
+====================================================================
+- Assets/Scripts/Core/MapBounds2D.cs
+    Stores the walkable rectangle. Auto-fits to the bounds of the painted
+    Ground tilemap (falls back to -16,-12 .. 16,12 while the Ground is
+    empty). On Awake it builds 4 invisible BoxCollider2D walls under
+    MapBounds/MapWalls. Draws a green wire gizmo. Context menus:
+    "Refresh Bounds" and "Rebuild Walls".
+    Public: Min, Max, Center, Size.
+
+- Assets/Scripts/Camera/CameraFollow2D.cs  (modified)
+    Original SmoothDamp follow, plus an optional MapBounds2D reference.
+    When set, the camera is clamped so it never shows outside the map.
+    If the map is smaller than the camera view on an axis, it centers that
+    axis. Backward compatible when no bounds are assigned.
+
+- Assets/Editor/MapHierarchySetup.cs
+    Menu: Tools > AlderBrook > Setup Map Hierarchy
+    Creates:
+      Grid (cell size 1,1,0)
+      Ground tilemap (Tilemap + TilemapRenderer, order -20, no collider)
+      Obstacles tilemap (order -15, static Rigidbody2D, TilemapCollider2D
+        with composite Merge, CompositeCollider2D with Polygons)
+      MapBounds (auto-fit wired to Ground)
+      Sets CameraFollow2D target = Player and mapBounds = MapBounds
+    Idempotent and safe to re-run. Also used to set up new scenes.
+
+- Assets/Editor/TilePaletteSetup.cs
+    Menu: Tools > AlderBrook > Create Tile Palette
+    Creates folders Assets/Tilemaps, Assets/Tilemaps/Palettes,
+    Assets/Tilemaps/Tiles. Creates the palette asset
+    Assets/Tilemaps/Palettes/AlderBrook.prefab (Rectangle layout,
+    cell size 1,1,0, Manual sizing, swizzle XYZ) and opens the Tile
+    Palette window with it selected. Skips creation if it already exists.
+
+- Tile-based farming (Stardew-style), added 2026-11-29:
+    Assets/Scripts/Farming/FarmGrid.cs
+        Owns all farm state in Dictionary<Vector3Int, FarmCell>.
+        Till/Water/Plant/Harvest, per-day growth, and swapping the
+        FarmSoil tile (tilled <-> watered). Spawns crop GameObjects.
+    Assets/Scripts/Farming/FarmCropView.cs
+        SpriteRenderer + trigger + IInteractive for one crop object.
+        E interacts -> FarmGrid.Harvest(cell).
+    Assets/Editor/FarmTilemapSetup.cs
+        Menu: Tools > AlderBrook > Setup Farm Tilemap
+        Runs Map Hierarchy setup, aligns Grid origin, creates the
+        FarmSoil tilemap + FarmCrops root + FarmGrid object, creates
+        Tile assets (SoilUntilled/SoilTilled/SoilWatered), then wires
+        PlayerToolController.farmGrid.
+    Modified: ToolData/SeedItemData now take
+        (FarmGrid farm, Vector3Int cell) and target farm cells directly.
+    Modified: PlayerToolController converts mouse world position to a
+        cell with farmGrid.Grid.WorldToCell and uses the tool there.
+    Tool range: PlayerToolController.toolRange (default 1.5 world units)
+        rejects cells whose center is farther than that from the player.
+        The radius is drawn as a gizmo when the player is selected.
+    Tools simplification: HoeTool and WateringCanTool were merged into
+        Assets/Scripts/Tools/FarmToolData.cs (enum FarmAction Till/Water).
+        HoeTool.asset and WateringCanTool.asset now use FarmToolData with
+        action 0 and 1; their asset GUIDs did not change, so the scene's
+        starting inventory still points at the correct items.
+    Cleanup (2026-11-29): deleted FarmPlot.cs + FarmPlot.prefab,
+        HoeTool.cs, WateringCanTool.cs, the empty
+        Assets/Scripts/Inventory/Inventory folder, and TextMesh Pro
+        Examples & Extras. Removed unused members (FarmGrid.IsTilled,
+        PlayerController.FacingDirection, InventoryUI.IsHolding,
+        ItemData.description, Shop.shopName, ToolData.usesTileTargeting).
+    Inventory-full fixes: added PlayerInventory.CanAddItem; Shop.Buy now
+        checks capacity before spending money, and FarmGrid.Harvest
+        refuses to destroy a crop if the inventory cannot hold it.
+
+====================================================================
+7. CURRENT STATE (update this section every time the project changes)
+====================================================================
+- OVERALL STATE: playable farm prototype in SampleScene. Movement,
+  tile-based tilling/watering/planting/harvesting, shop, bed/day cycle,
+  inventory, and hotbar exist. Scene travel and mutated plants are not
+  built yet.
+- Hierarchy in SampleScene (saved 2026-11-29):
+      Grid
+        Ground    -> Tilemap + TilemapRenderer, order -20, EMPTY
+        Obstacles -> Tilemap + collider setup, order -15, EMPTY
+        FarmSoil  -> Tilemap + TilemapRenderer, order -10, 20 cells
+        FarmCrops -> empty root for spawned crop objects
+      FarmGrid    -> FarmGrid component, wired to Grid/FarmSoil/tiles
+      MapBounds   -> camera clamp target
+      Main Camera -> CameraFollow2D wired to Player + MapBounds
+- The editor setup tool HAS been run successfully (Editor.log):
+  "Grid origin set to (-0.5,-0.5)" and "Farm tilemap ready. Migrated 20
+  legacy plot cells onto FarmSoil."
+- Grid origin is (-0.5,-0.5) so tile centers land on whole world
+  coordinates and line up with the existing sprites (player at 0,0 is
+  on a cell center).
+- FarmSoil Tile assets exist in Assets/Tilemaps/Tiles:
+  SoilUntilled.asset, SoilTilled.asset, SoilWatered.asset.
+  The 20 old FarmPlot GameObjects were deleted and replaced by 20
+  untilled FarmSoil cells (5 wide x 4 tall, x -2..2, y -1..-4).
+- FarmGrid is wired to PlayerToolController.farmGrid, and the scene is
+  saved. Tools target cells with Grid.WorldToCell and are limited by
+  PlayerToolController.toolRange (default 1.5 units from the player).
+- Ground and Obstacles are STILL EMPTY because the grass/water/sidewalk
+  art is not made yet. MapBounds therefore still uses its fallback
+  rectangle (-16,-12 .. 16,12) instead of auto-fitting.
+- NEXT CONCRETE STEP: create the terrain tiles and paint Ground (grass,
+  sidewalk) and Obstacles (water) using the AlderBrook palette, then
+  press Play so MapBounds auto-fits to the painted Ground.
+- Cleanup is done: no legacy FarmPlot objects/scripts/prefab remain, and
+  the tools are now the single data-driven FarmToolData type (Till/Water)
+  plus SeedItemData.
+- Cheat-sheet compliance pass done 2026-11-29: added Header/Tooltip/Range
+  attributes, kept method comments short and non-redundant, made
+  internal-only members private, exposed inventory items and shop stock
+  as IReadOnlyList, added duplicate instance guards to
+  FarmGrid/InventoryUI, and added null guards around crop spawning and
+  shop rows. Deferred optimization work is tracked in Section 12.
+- The tile palette is created/ready. If it is missing, run
+  Tools > AlderBrook > Create Tile Palette.
+
+====================================================================
+8. WHEN THE TILE SPRITES ARE READY (grass, water, sidewalk)
+====================================================================
+1) Window > 2D > Tile Palette, select the AlderBrook palette.
+2) Drag the 32x32 PNGs from the Project window into the palette grid.
+   When asked "Generate tiles into folder", choose Assets/Tilemaps/Tiles.
+3) Select the water Tile asset(s) and set Collider Type = Grid (full
+   cell). Grass and sidewalk tiles can stay Collider Type = None.
+4) In the Tile Palette window set Active Tilemap = Ground and paint
+   grass and sidewalk. Do NOT repaint the farm field here; the field
+   lives on FarmSoil so tilling/watering can swap it.
+5) Switch Active Tilemap = Obstacles and paint water (it will block the
+   player).
+6) Press Play: MapBounds auto-fits its walls and the camera clamp to the
+   painted Ground bounds.
+
+FARM SOIL LAYER (already set up and migrated: 20 cells):
+- FarmSoil holds untilled/tilled/watered soil and changes only when a
+  tool is used, not when the base map is painted.
+- To add more farmable ground, paint the untilled soil Tile onto
+  FarmSoil in the editor. FarmGrid will allow tilling those cells at
+  runtime because tilling only checks its own state dictionary.
+- To make the farm area larger later, either paint more untilled cells
+  or add a farmable-area mask/layer and reject cells outside it.
+
+====================================================================
+9. MULTI-SCENE PLAN
+====================================================================
+- Scene flow: farm -> town -> (optional) fishing beach.
+- Reuse the same AlderBrook tile palette in every scene (tiles live in
+  Assets/Tilemaps/Tiles, palette in Assets/Tilemaps/Palettes).
+- In each new scene, run Tools > AlderBrook > Setup Map Hierarchy so that
+  scene gets its own Grid/Ground/Obstacles/MapBounds and a camera clamp
+  wired to its own Ground tilemap.
+- In any scene that needs farming, also run
+  Tools > AlderBrook > Setup Farm Tilemap so that scene gets FarmSoil,
+  FarmCrops, a FarmGrid, and a wired player tool controller.
+
+====================================================================
+10. OPTIONAL / NEXT STEPS
+====================================================================
+- Immediate: make/bring in grass, sidewalk, and water tiles; paint
+  Ground and Obstacles in SampleScene so the map has a real base layer
+  and MapBounds can auto-fit.
+- Optional: add a Pixel Perfect Camera (PPU 32) per scene for crisp
+  pixel art (cheat sheet Section 8).
+- Farm polish: save/load the FarmGrid cell dictionary per save slot;
+  add neighbor-aware edge/corner soil tiles (Unity RuleTile is the
+  common tool) so tilled patches get Stardew-style borders; restrict
+  tilling to a farmable area; add a hoe "swing" cooldown and sound.
+- Later: YSortDepth script + a Props root for tall obstacles; trees and
+  rocks as IInteractive prefabs; mutated plant chances; fishing.
+- Reference: C:\G4g\AlderBrook\Video Game Scripting Cheat Sheet V6.txt
+    Section 3  - colliders, static Rigidbody, layer collision matrix.
+    Section 8  - SmoothDamp camera follow, Pixel Perfect Camera.
+    Section 11 - Y-sort depth trick (sortingOrder = FloorToInt(-y * 10)).
+
+====================================================================
+11. KEY FILE LOCATIONS
+====================================================================
+- Gameplay scripts: Assets/Scripts (Camera, Core, Economy, Farming,
+  Interaction, Inventory, Player, Shop, Tools).
+    Farm logic: Assets/Scripts/Farming/FarmGrid.cs +
+                Assets/Scripts/Farming/FarmCropView.cs
+    Tools: Assets/Scripts/Tools/FarmToolData.cs (Till/Water),
+           SeedItemData.cs, and abstract ToolData.cs.
+- Editor tools: Assets/Editor (MapHierarchySetup.cs,
+  TilePaletteSetup.cs, FarmTilemapSetup.cs).
+- Palette asset: Assets/Tilemaps/Palettes/AlderBrook.prefab
+- Tile assets:  Assets/Tilemaps/Tiles (soil tiles created by setup)
+- Scene:        Assets/Scenes/SampleScene.unity
+- Docs: Context.txt is the LIVING project doc and must be updated on
+  every change (overall function + current state). WriteUp.txt,
+  Controls.txt, and the cheat sheet are also in the project root
+  (C:\G4g\AlderBrook).
+
+====================================================================
+12. FUTURE OPTIMIZATION / ARCHITECTURE PLAN (DEFERRED)
+====================================================================
+- Status: the current systems deliberately use simple, readable,
+  cheat-sheet-style code. The items below are planned improvements, not
+  current defects. Do not pre-optimize before profiling or before the
+  prototype is content-complete. When an item is finished, update
+  Sections 6 and 7 too.
+- Priority 1 - scalability and maintainability:
+    1) Crops: replace FarmGrid's per-crop new GameObject/AddComponent
+       with a FarmCropView prefab + Instantiate. Add pooling only if the
+       active crop count becomes large.
+    2) Shop UI: pool ShopRowUI rows, or update existing rows in place,
+       instead of Destroy + Instantiate on every buy/sell refresh.
+    3) Inventory UI: refresh only changed slots (or use per-slot events)
+       if the inventory size grows beyond the current 3x10 grid.
+    4) Decoupling: replace direct singleton calls with serialized
+       references or UnityEvent/ScriptableObject event channels where it
+       improves testability. Keep GameEvents for global day/time signals.
+    5) Input: add Input System map switching and remapping for
+       cross-platform/control-rebinding support.
+    6) Persistence: add save/load for FarmGrid cell data, inventory,
+       wallet, and day/time.
+- Priority 2 - performance (only after Unity Profiler evidence):
+    1) PlayerInteractor: use ContactFilter2D/OverlapCircleNonAlloc to
+       remove the array allocation on each E press.
+    2) Cache LayerMask.NameToLayer and material lookups instead of
+       repeating them during gameplay.
+    3) Consider a dedicated crop tilemap or pooled sprite renderers if a
+       very large farm makes many crop GameObjects expensive.
+    4) Remove per-frame Update work where an event can do the same job.
+    5) Catch up the DayManager clock with a while loop if low frame rates
+       ever make in-game minutes lag.
+- Priority 3 - project hygiene:
+    1) Add assembly definitions and namespaces if the script count grows.
+    2) Add unit tests for inventory/economy/farm rules.
+    3) Keep Context.txt current after every change.

@@ -6,15 +6,25 @@ using TMPro;
 public class ShopRowUI : MonoBehaviour
 {
     [Header("Row UI")]
+    [Tooltip("Item icon.")]
     [SerializeField] private Image icon;
+
+    [Tooltip("Item name label.")]
     [SerializeField] private TMP_Text nameText;
+
+    [Tooltip("Price label.")]
     [SerializeField] private TMP_Text priceText;
+
+    [Tooltip("Buy or Sell label.")]
     [SerializeField] private TMP_Text actionText;
+
+    [Tooltip("Button that performs the buy or sell action.")]
     [SerializeField] private Button actionButton;
 
-    // Sets up this row for buying.
     public void SetupForBuy(Shop shop, ItemData item, ShopUI shopUI)
     {
+        if (item == null) return;
+
         SetDisplay(item, item.buyPrice);
         if (actionText != null) actionText.text = "Buy";
         if (actionButton == null) return;
@@ -27,9 +37,10 @@ public class ShopRowUI : MonoBehaviour
         });
     }
 
-    // Sets up this row for selling.
     public void SetupForSell(Shop shop, ItemData item, ShopUI shopUI)
     {
+        if (item == null) return;
+
         SetDisplay(item, item.sellPrice);
         if (actionText != null) actionText.text = "Sell";
         if (actionButton == null) return;
@@ -42,9 +53,10 @@ public class ShopRowUI : MonoBehaviour
         });
     }
 
-    // Fills in the icon, name, and price.
     private void SetDisplay(ItemData item, int price)
     {
+        if (item == null) return;
+
         if (icon != null) icon.sprite = item.icon;
         if (nameText != null) nameText.text = item.itemName;
         if (priceText != null) priceText.text = $"{price}g";

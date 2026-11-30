@@ -4,8 +4,16 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "NewCrop", menuName = "AlderBrook/Crop")]
 public class CropData : ItemData
 {
+    [Header("Growth")]
+    [Tooltip("Sprites ordered from the first growth stage to harvest.")]
     public Sprite[] growthStageSprites;
+
+    [Tooltip("Number of watered days needed before the crop can be harvested.")]
+    [Range(1, 30)]
     public int daysToGrow = 4;
+
+    [Tooltip("Number of items added to the inventory when harvested.")]
+    [Range(1, 10)]
     public int harvestYield = 1;
 
     // Returns the sprite for the current growth stage.

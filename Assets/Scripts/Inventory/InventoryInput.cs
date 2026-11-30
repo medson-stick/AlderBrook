@@ -1,10 +1,14 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Receives PlayerInput action messages (Send Messages behavior) for inventory and hotbar input.
+// Handles inventory and hotbar input from PlayerInput.
 public class InventoryInput : MonoBehaviour
 {
+    [Header("References")]
+    [Tooltip("Inventory panel controller opened by Tab.")]
     [SerializeField] private InventoryUI inventoryUI;
+
+    [Tooltip("Controller that owns the active hotbar slot.")]
     [SerializeField] private PlayerToolController toolController;
 
     private int lastScrollFrame = -1;
@@ -15,6 +19,7 @@ public class InventoryInput : MonoBehaviour
         if (value.isPressed && inventoryUI != null) inventoryUI.Toggle();
     }
 
+    // Number keys 1-0 select the matching hotbar slot.
     public void OnHotbar1(InputValue value) { SelectHotbar(0, value); }
     public void OnHotbar2(InputValue value) { SelectHotbar(1, value); }
     public void OnHotbar3(InputValue value) { SelectHotbar(2, value); }

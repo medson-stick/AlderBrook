@@ -4,6 +4,8 @@ using UnityEngine;
 // Fades a full-screen black CanvasGroup in and out. The overlay canvas is authored in the scene.
 public class ScreenFader : MonoBehaviour
 {
+    [Header("References")]
+    [Tooltip("Full-screen black overlay CanvasGroup.")]
     [SerializeField] private CanvasGroup canvasGroup;
 
     // Makes sure the overlay starts fully transparent and non-interactive.
@@ -15,13 +17,11 @@ public class ScreenFader : MonoBehaviour
         canvasGroup.interactable = false;
     }
 
-    // Fades the screen to black.
     public IEnumerator FadeOut(float duration)
     {
         return FadeTo(1f, duration);
     }
 
-    // Fades the screen back in.
     public IEnumerator FadeIn(float duration)
     {
         return FadeTo(0f, duration);

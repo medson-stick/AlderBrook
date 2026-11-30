@@ -4,9 +4,15 @@ using UnityEngine.Events;
 // Stores and manages the player's money.
 public class PlayerWallet : MonoBehaviour
 {
+    // Single scene instance used by the HUD and shop.
     public static PlayerWallet Instance { get; private set; }
 
+    [Header("Wallet")]
+    [Tooltip("Money the player starts with.")]
     [SerializeField] private int startingMoney = 500;
+
+    [Header("Events")]
+    [Tooltip("Raised with the new money total whenever it changes.")]
     public UnityEvent<int> onMoneyChanged = new UnityEvent<int>();
 
     public int Money { get; private set; }
@@ -34,7 +40,6 @@ public class PlayerWallet : MonoBehaviour
         return true;
     }
 
-    // Adds money to the wallet.
     public void AddMoney(int amount)
     {
         if (amount <= 0) return;

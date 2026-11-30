@@ -4,9 +4,17 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "NewItem", menuName = "AlderBrook/Item")]
 public class ItemData : ScriptableObject
 {
+    [Header("Display")]
+    [Tooltip("Name shown in the inventory and shop.")]
     public string itemName;
-    [TextArea(2, 4)] public string description;
+
+    [Tooltip("Icon shown in the inventory and shop.")]
     public Sprite icon;
+
+    [Header("Economy")]
+    [Tooltip("Money the shop charges for one of this item.")]
     public int buyPrice = 20;
+
+    [Tooltip("Money received when selling one of this item.")]
     public int sellPrice = 10;
 }

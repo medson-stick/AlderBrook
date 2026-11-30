@@ -13,12 +13,14 @@ public class ShopStock
 public class Shop : MonoBehaviour, IInteractive
 {
     [Header("Shop")]
-    [SerializeField] private string shopName = "General Store";
+    [Tooltip("Items the shop sells and their remaining stock.")]
     [SerializeField] private List<ShopStock> stock = new List<ShopStock>();
+
+    [Tooltip("Panel that displays the buy and sell lists.")]
     [SerializeField] private ShopUI shopUI;
 
-    public string ShopName => shopName;
-    public List<ShopStock> Stock => stock;
+    // Read-only list used by the shop UI.
+    public IReadOnlyList<ShopStock> Stock => stock;
 
     // Opens the shop UI when the player interacts.
     public void OnInteract()
@@ -32,6 +34,7 @@ public class Shop : MonoBehaviour, IInteractive
         ShopStock stockEntry = FindStock(item);
         if (stockEntry == null || stockEntry.stockAmount <= 0) return false;
         if (PlayerWallet.Instance == null || PlayerInventory.Instance == null) return false;
+        if (!PlayerInventory.Instance.CanAddItem(item)) return false;
         if (!PlayerWallet.Instance.SpendMoney(item.buyPrice)) return false;
 
         stockEntry.stockAmount--;

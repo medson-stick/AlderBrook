@@ -5,7 +5,11 @@ using UnityEngine.InputSystem;
 public class PlayerInteractor : MonoBehaviour
 {
     [Header("Interaction")]
+    [Tooltip("Radius around the player used to find interactables.")]
+    [Range(0.1f, 3f)]
     [SerializeField] private float interactRange = 1.25f;
+
+    [Tooltip("Layers that can contain IInteractive objects.")]
     [SerializeField] private LayerMask interactableLayer;
 
     // Starts an interaction when the Interact action is pressed.

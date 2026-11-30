@@ -7,17 +7,30 @@ using UnityEngine.UI;
 // Slot visuals are authored in the scene; this fills them and handles moving items.
 public class InventoryUI : MonoBehaviour
 {
+    // Single scene instance used by interaction and tool scripts.
     public static InventoryUI Instance { get; private set; }
 
     [Header("Scene References")]
+    [Tooltip("Full inventory panel shown when the inventory is open.")]
     [SerializeField] private GameObject panel;
+
+    [Tooltip("Always-visible hotbar row root.")]
     [SerializeField] private Transform hotbarRoot;
+
+    [Tooltip("Full 3x10 inventory grid root.")]
     [SerializeField] private Transform gridRoot;
+
+    [Tooltip("Selects the active hotbar slot.")]
     [SerializeField] private PlayerToolController toolController;
 
     [Header("Held Item")]
+    [Tooltip("Visual that follows the mouse while dragging a stack.")]
     [SerializeField] private GameObject heldItemRoot;
+
+    [Tooltip("Icon shown on the held item visual.")]
     [SerializeField] private Image heldItemIcon;
+
+    [Tooltip("Amount label shown on the held item visual.")]
     [SerializeField] private TMP_Text heldItemAmount;
 
     private InventorySlotUI[] hotbarSlots;
@@ -27,11 +40,15 @@ public class InventoryUI : MonoBehaviour
     private bool isOpen;
 
     public bool IsOpen => isOpen;
-    public bool IsHolding => heldStack != null;
 
-    // Caches scene slots, links them to inventory indices, and prepares the held visual.
+    // Finds the inventory slots and prepares the held item visual.
     private void Awake()
     {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
         Instance = this;
 
         if (hotbarRoot != null)
@@ -65,13 +82,11 @@ public class InventoryUI : MonoBehaviour
         if (PlayerInventory.Instance != null) PlayerInventory.Instance.onInventoryChanged.RemoveListener(Refresh);
     }
 
-    // Keeps the held-item visual under the mouse.
     private void Update()
     {
         UpdateHeldVisual();
     }
 
-    // Opens the inventory when closed, closes it when open.
     public void Toggle()
     {
         if (isOpen) Close();

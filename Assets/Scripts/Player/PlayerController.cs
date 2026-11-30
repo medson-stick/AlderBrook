@@ -7,14 +7,16 @@ using UnityEngine.InputSystem;
 public class PlayerController : MonoBehaviour
 {
     [Header("Movement")]
+    [Tooltip("Maximum movement speed in world units per second.")]
+    [Range(0f, 10f)]
     [SerializeField] private float moveSpeed = 4f;
+
+    [Tooltip("Sprite renderer flipped to face left or right.")]
     [SerializeField] private SpriteRenderer spriteRenderer;
 
     private Rigidbody2D rb;
     private PlayerInput playerInput;
     private Vector2 moveInput;
-
-    public Vector2 FacingDirection { get; private set; } = Vector2.down;
 
     // Caches the components and sets up physics.
     private void Awake()
@@ -33,16 +35,15 @@ public class PlayerController : MonoBehaviour
         moveInput = value.Get<Vector2>();
     }
 
-    // Applies movement and updates facing.
+    // Moves the player and flips the sprite when moving left.
     private void FixedUpdate()
     {
         Vector2 movement = moveInput.normalized;
         rb.linearVelocity = movement * moveSpeed;
 
-        if (movement.sqrMagnitude > 0.01f)
+        if (movement.sqrMagnitude > 0.01f && spriteRenderer != null)
         {
-            FacingDirection = movement;
-            if (spriteRenderer != null) spriteRenderer.flipX = movement.x < -0.01f;
+            spriteRenderer.flipX = movement.x < -0.01f;
         }
     }
 

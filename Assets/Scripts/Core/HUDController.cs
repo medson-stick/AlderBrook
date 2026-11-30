@@ -5,8 +5,13 @@ using UnityEngine;
 public class HUDController : MonoBehaviour
 {
     [Header("HUD Text")]
+    [Tooltip("Label showing the current day number.")]
     [SerializeField] private TMP_Text dayText;
+
+    [Tooltip("Label showing the current in-game time.")]
     [SerializeField] private TMP_Text timeText;
+
+    [Tooltip("Label showing the player's current money.")]
     [SerializeField] private TMP_Text moneyText;
 
     // Subscribes to wallet and clock changes.
@@ -29,7 +34,6 @@ public class HUDController : MonoBehaviour
         GameEvents.TimeChanged.RemoveListener(UpdateTime);
     }
 
-    // Updates the day and time labels.
     private void UpdateTime()
     {
         if (DayManager.Instance == null) return;
@@ -38,7 +42,6 @@ public class HUDController : MonoBehaviour
         if (timeText != null) timeText.text = DayManager.Instance.GetTimeString();
     }
 
-    // Updates the money label.
     private void UpdateMoney(int amount)
     {
         if (moneyText != null) moneyText.text = $"{amount}g";

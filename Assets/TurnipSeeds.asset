@@ -17,5 +17,4 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: 50404e9d419a7a54ab251cd0a014832a, type: 3}
   buyPrice: 20
   sellPrice: 5
-  usesTileTargeting: 1
   crop: {fileID: 11400000, guid: 99fdcd38332d9fe4cb6a0b65bffde10d, type: 2}
