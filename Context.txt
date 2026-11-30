@@ -1,5 +1,5 @@
 ALDERBROOK - PROJECT CONTEXT
-Last updated: 2026-11-29 (compliance pass, comments simplified, optimization plan added)
+Last updated: 2026-11-29 (tile highlight + Left Alt toggle added)
 
 ====================================================================
 0. HOW TO MAINTAIN THIS FILE (READ FIRST)
@@ -50,6 +50,7 @@ E - interact with objects and shops
 1-0 - select hotbar slot
 Mouse wheel - cycle hotbar
 Tab - open/close inventory
+Left Alt - toggle the yellow target-tile highlight
 Drag item - hold left mouse on an item and drop it on another slot to swap
 Click item then click slot - alternative click-to-move
 
@@ -166,6 +167,10 @@ Click item then click slot - alternative click-to-move
     Tool range: PlayerToolController.toolRange (default 1.5 world units)
         rejects cells whose center is farther than that from the player.
         The radius is drawn as a gizmo when the player is selected.
+    Tile highlight: PlayerToolController creates a runtime yellow outline
+        on the active farm cell. It hides when no tool is selected, the
+        inventory/shop is open, or the cell is out of range. Left Alt
+        toggles it on and off.
     Tools simplification: HoeTool and WateringCanTool were merged into
         Assets/Scripts/Tools/FarmToolData.cs (enum FarmAction Till/Water).
         HoeTool.asset and WateringCanTool.asset now use FarmToolData with
@@ -210,6 +215,8 @@ Click item then click slot - alternative click-to-move
 - FarmGrid is wired to PlayerToolController.farmGrid, and the scene is
   saved. Tools target cells with Grid.WorldToCell and are limited by
   PlayerToolController.toolRange (default 1.5 units from the player).
+- The yellow target-tile highlight works and follows the mouse cell while
+  a tool is selected. Left Alt toggles it.
 - Ground and Obstacles are STILL EMPTY because the grass/water/sidewalk
   art is not made yet. MapBounds therefore still uses its fallback
   rectangle (-16,-12 .. 16,12) instead of auto-fitting.

@@ -4,5 +4,6 @@ E - Interact with objects and shops
 1-0 - Select hotbar slot
 Mouse wheel - Cycle hotbar
 Tab - Open/close inventory
+Left Alt - Toggle the yellow target-tile highlight
 Drag item - Hold left mouse on an item and drop it on another slot to move/swap
 Click item then click slot - Alternative click-to-move

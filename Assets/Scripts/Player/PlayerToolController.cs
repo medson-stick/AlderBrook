@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using TMPro;
 
-// Handles hotbar slot selection and using the active item/tool on farm cells.
+// Handles hotbar selection, tool use, and the target-cell highlight.
 public class PlayerToolController : MonoBehaviour
 {
     [Header("References")]
@@ -17,6 +17,19 @@ public class PlayerToolController : MonoBehaviour
     [Tooltip("How far from the player a tool can reach, in world units.")]
     [Range(0.5f, 4f)]
     [SerializeField] private float toolRange = 1.5f;
+
+    [Header("Tile Highlight")]
+    [Tooltip("Turns the yellow target-cell highlight on or off while playing.")]
+    [SerializeField] private bool highlightEnabled = true;
+
+    [Tooltip("Color of the target-cell outline.")]
+    [SerializeField] private Color highlightColor = new Color(1f, 0.9f, 0.2f, 0.9f);
+
+    [Tooltip("Sorting order of the highlight, above soil and below crops.")]
+    [SerializeField] private int highlightSortingOrder = -5;
+
+    private SpriteRenderer highlightRenderer;
+    private Material highlightMaterial;
 
     // Index of the currently selected hotbar slot.
     public int SelectedSlotIndex => selectedSlotIndex;
@@ -36,12 +49,24 @@ public class PlayerToolController : MonoBehaviour
     {
         if (targetCamera == null) targetCamera = Camera.main;
         if (farmGrid == null) farmGrid = FarmGrid.Instance;
+        CreateHighlight();
     }
 
     // Selects the starting hotbar slot.
     private void Start()
     {
         SelectSlot(selectedSlotIndex);
+    }
+
+    // Toggles the highlight with Left Alt and keeps it on the active cell.
+    private void Update()
+    {
+        if (Keyboard.current != null && Keyboard.current.leftAltKey.wasPressedThisFrame)
+        {
+            highlightEnabled = !highlightEnabled;
+        }
+
+        UpdateHighlight();
     }
 
     // Uses the selected tool when Attack is pressed.
@@ -110,6 +135,84 @@ public class PlayerToolController : MonoBehaviour
 
         cell = farmGrid.Grid.WorldToCell(worldPosition);
         return true;
+    }
+
+    // Creates the yellow outline used to show the active farm cell.
+    private void CreateHighlight()
+    {
+        GameObject highlightObject = new GameObject("TileHighlight");
+        highlightObject.transform.SetParent(transform, false);
+        highlightObject.transform.localScale = Vector3.one * 0.95f;
+
+        highlightRenderer = highlightObject.AddComponent<SpriteRenderer>();
+        highlightRenderer.sprite = CreateHighlightSprite();
+        highlightRenderer.color = highlightColor;
+        highlightRenderer.sortingOrder = highlightSortingOrder;
+
+        Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+        if (shader != null)
+        {
+            highlightMaterial = new Material(shader);
+            highlightRenderer.material = highlightMaterial;
+        }
+
+        highlightRenderer.enabled = false;
+    }
+
+    // Builds a 32x32 outline sprite so the highlight frames one tile.
+    private static Sprite CreateHighlightSprite()
+    {
+        const int size = 32;
+        const int thickness = 2;
+        Texture2D texture = new Texture2D(size, size);
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                bool edge = x < thickness || y < thickness || x >= size - thickness || y >= size - thickness;
+                texture.SetPixel(x, y, edge ? Color.white : Color.clear);
+            }
+        }
+
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
+    }
+
+    // Shows the outline on the active cell when the highlight is enabled.
+    private void UpdateHighlight()
+    {
+        if (highlightRenderer == null) return;
+
+        bool inventoryOpen = InventoryUI.Instance != null && InventoryUI.Instance.IsOpen;
+        bool gamePaused = Time.timeScale == 0f;
+
+        if (!highlightEnabled || inventoryOpen || gamePaused || SelectedTool == null || farmGrid == null || farmGrid.Grid == null)
+        {
+            highlightRenderer.enabled = false;
+            return;
+        }
+
+        if (!TryGetCellUnderMouse(out Vector3Int cell) || !IsCellInRange(cell))
+        {
+            highlightRenderer.enabled = false;
+            return;
+        }
+
+        highlightRenderer.transform.position = farmGrid.Grid.GetCellCenterWorld(cell);
+        highlightRenderer.enabled = true;
+    }
+
+    // Frees the runtime sprite and material created for the highlight.
+    private void OnDestroy()
+    {
+        if (highlightRenderer != null && highlightRenderer.sprite != null)
+        {
+            Destroy(highlightRenderer.sprite.texture);
+            Destroy(highlightRenderer.sprite);
+        }
+
+        if (highlightMaterial != null) Destroy(highlightMaterial);
     }
 
     // Draws the tool radius around the player in the Scene view.

@@ -1800,6 +1800,8 @@ MonoBehaviour:
   dayEndHour: 26
   secondsPerGameMinute: 1
   fadeDuration: 0.5
+  screenFader: {fileID: 0}
+  playerController: {fileID: 0}
 --- !u!4 &1101739890
 Transform:
   m_ObjectHideFlags: 0
@@ -2286,7 +2288,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 3
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 99485e9bea2f01e40ae486f3cefce358, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -2381,6 +2383,10 @@ MonoBehaviour:
   targetCamera: {fileID: 330585545}
   farmGrid: {fileID: 1083978543}
   selectedSlotIndex: 0
+  toolRange: 1.5
+  highlightEnabled: 1
+  highlightColor: {r: 1, g: 0.9, b: 0.2, a: 0.9}
+  highlightSortingOrder: -5
 --- !u!114 &1318159382
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3230,7 +3236,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 91bfc83ce268606449f453d6dbbcbab1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Shop
-  shopName: General Store
   stock:
   - item: {fileID: 11400000, guid: be8b87973f986a14fb67dcde8ca8d83f, type: 2}
     stockAmount: 10
