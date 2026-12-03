@@ -1,5 +1,5 @@
 ALDERBROOK - PROJECT CONTEXT
-Last updated: 2026-12-02 (shift-click sells whole shop stack)
+Last updated: 2026-12-02 (final audit + asset folder cleanup)
 
 ====================================================================
 0. HOW TO MAINTAIN THIS FILE (READ FIRST)
@@ -72,8 +72,8 @@ Click item then click slot - alternative click-to-move
   Player sprite is 32x64. Existing soil sprites are 32x32.
 - Camera: orthographic, size 5, offset (0,0,-10), SmoothDamp follow.
 - Layers: 3 Player, 4 Water, 6 World, 7 Interactable, 8 Ground,
-  9 Entities (also 0 Default, 5 UI).
-- Active scene today: Assets/Scenes/SampleScene.unity (the farm).
+  9 Entities, 10 SceneTransition (also 0 Default, 5 UI).
+- Active scene today: Assets/Scenes/FarmScene.unity (the farm).
 
 ====================================================================
 4. THE "INFINITE WORLD" PROBLEM
@@ -91,6 +91,28 @@ Click item then click slot - alternative click-to-move
     Ground    -> walkable terrain (grass, sidewalk, dirt). No collider.
     Obstacles -> flat blocking terrain (water, low walls). Has colliders.
     FarmSoil  -> the CHANGEABLE soil overlay (untilled/tilled/watered).
+- Scene exits use a scene-authored SceneTransitionShadow object (shadow
+  sprite + BoxCollider2D trigger) on layer 10 SceneTransition, not a
+  tilemap layer. Shadows also act as arrival spawn points: the trigger
+  passes the target scene name through SceneTransitionState, and the
+  destination shadow moves the Player to its spawnOffset position.
+- Time is continuous across scene changes: DayManager persists with
+  DontDestroyOnLoad and re-finds the fade/player references after each
+  load. Scene transitions do not reset the day or clock.
+- The clock runs at 0.7 real seconds per in-game minute. At 2:00 AM the
+  player passes out, fades, wakes at the Bed (Bed position + 0,1), the day
+  advances, and time resets to 6:00 AM. Sleeping in the Bed skips the move.
+- The Player also persists across scenes (PlayerController singleton +
+  DontDestroyOnLoad). Destination shadows reposition the same Player;
+  scene UI/camera scripts re-find the persistent Player after loading.
+- HUDCanvas, InventoryCanvas, ShopUI, EnergyCanvas, FadeCanvas, and
+  EventSystem are persistent UI roots, so the HUD/energy/hotbar/shop/fade
+  and UI input survive into Clearing. CameraFollow2D re-finds the
+  persistent Player if a scene reload destroys its target, fixing the
+  camera staying at map center.
+- Scene transitions fade out before loading and fade back in afterward via
+  the persistent DayManager + ScreenFader; player input is disabled during
+  the fade.
 - Ground is the "base map": paint it once and do not repaint it for
   farming. It now holds the grass. Tilling and watering only swap tiles
   on FarmSoil, exactly how Stardew overlays a dirt/tilled texture on top
@@ -167,7 +189,65 @@ Click item then click slot - alternative click-to-move
         Tile assets (originally made from TempGrass.png) and paints the
         empty Ground cells (x -15..15, y -12..12) for the base grass.
         SetupAndSave() is the batch-mode entry point that opens
-        SampleScene and saves it.
+        FarmScene and saves it.
+    Assets/Editor/SceneTransitionSetup.cs
+        Menu: Tools > AlderBrook > Setup Scene Transition Trigger
+        Removes the old Grid > SceneTransitions tilemap, ensures layer 10
+        "SceneTransition", and creates/reuses a root SceneTransitionShadow
+        object. The shadow uses WhiteSquare.png tinted black at 20% alpha,
+        a 4x2 sliced SpriteRenderer (order -5), a 4x2 BoxCollider2D trigger,
+        and SceneTransitionTrigger. FarmScene targets Clearing at the right
+        edge; Clearing targets FarmScene at the left edge. Both scenes are
+        added to Build Settings.
+        Spawn handoff: entering a shadow stores SceneTransitionState.
+        NextSpawnId = targetSceneName, then loads the scene. On arrival,
+        the matching shadow (spawnId = its scene name) moves the Player to
+        its position + spawnOffset. FarmScene spawns at -2.5 x; Clearing
+        spawns at +2.5 x. Clearing needs a Player for its spawn point.
+    Time continuity (2026-12-02):
+        DayManager is DontDestroyOnLoad and subscribes to
+        SceneManager.sceneLoaded to re-find ScreenFader/PlayerController in
+        the newly loaded scene. CurrentDay, currentHour, currentMinute, and
+        the minute timer are not reset by scene changes. HUDController uses
+        DayManager.Instance, so the clock shows the same time after returning
+        to FarmScene.
+    Day end / pass out (2026-12-02):
+        secondsPerGameMinute is now 0.7 (Stardew-like pace; ~14 real minutes
+        for 6:00 AM to 2:00 AM). When the clock reaches dayEndHour (26/2 AM),
+        StartNewDay(true) fades out, moves the persistent Player to the Bed
+        (Bed position + bedSpawnOffset, default 0,1), advances the day, resets
+        time to 6:00 AM, fires NewDay (refilling energy/growing crops), and
+        fades back in. Interacting with Bed calls StartNewDay(false) and does
+        not move the player. If the current scene has no Bed, the day still
+        advances without moving.
+    Scene fade (2026-12-02):
+        SceneTransitionTrigger calls the persistent DayManager.StartSceneTransition.
+        DayManager fades the persistent ScreenFader out, loads the target
+        scene, waits one frame, fades back in, and disables player input for
+        the transition. sceneFadeDuration defaults to 0.35 seconds.
+    Player persistence (2026-12-02):
+        PlayerController is a DontDestroyOnLoad singleton, so the same Player
+        (inventory, wallet, energy, hotbar selection) moves between scenes.
+        A duplicate Player in a reloaded scene destroys itself. The scene
+        transition spawn moves the persistent Player to the destination
+        shadow. CameraFollow2D, PlayerToolController, InventoryInput,
+        InventoryUI, and ShopUI re-find the persistent Player/components or
+        scene camera/UI on scene load.
+    Persistent UI (2026-12-02):
+        PersistentUI marks HUDCanvas, InventoryCanvas, ShopUI, EnergyCanvas,
+        FadeCanvas, and EventSystem as DontDestroyOnLoad roots. Duplicates in
+        reloaded scenes destroy themselves, so HUD/day/time, energy bar,
+        hotbar/inventory, shop, fades, and UI input continue in Clearing too.
+        ShopUI is also a singleton so the scene Shop can find the persistent
+        UI. CameraFollow2D re-finds PlayerController.Instance in LateUpdate if
+        a scene load leaves its target destroyed, and SceneTransitionTrigger
+        moves PlayerController.Instance so the persistent Player reaches the
+        destination spawn.
+    FarmSoil repair (2026-12-02):
+        FarmSoil cells were pointing at an empty/missing Tile asset and
+        rendered pink. They were rebound to the real
+        Assets/Tilemaps/Tiles/SoilUntilled asset (134 cells), and the
+        duplicate Assets/Sprites/SoilUntilled.asset was removed.
     Hoeing (2026-12-02):
         FarmGrid.CanTill checks the FarmSoil tile at the cell and returns
         true for any FarmSoil tile that is not SoilTilled or SoilWatered.
@@ -183,6 +263,13 @@ Click item then click slot - alternative click-to-move
         to the regular dirt tile (SoilUntilled). Reverted cells are removed
         from FarmGrid's cell dictionary, so they must be hoed again.
         Planted crops and watered cells never revert; watered crops grow.
+    Farm state persistence (2026-12-02):
+        FarmStateStore keeps a per-scene in-memory list of tilled/watered
+        cells, planted CropData, growth days, and wateredToday. FarmGrid
+        saves its cells in OnDisable (scene unload) and restores them in
+        Awake (scene load), repainting FarmSoil and respawning crop views.
+        This persists within the play session across FarmScene <-> Clearing;
+        it is not yet a disk save file.
     Reference safety (2026-12-02):
         FarmGrid.Awake now auto-finds the Grid's "FarmSoil" and "Ground"
         tilemap children when their serialized references are missing, and
@@ -214,7 +301,8 @@ Click item then click slot - alternative click-to-move
     Inventory-full fixes: added PlayerInventory.CanAddItem; Shop.Buy now
         checks capacity before spending money, and FarmGrid.Harvest
         refuses to destroy a crop if the inventory cannot hold it.
-    Shop UI (2026-12-02): rebuilt in SampleScene as a Stardew-style panel.
+    Shop UI (2026-12-02): rebuilt as a Stardew-style panel, then moved
+        with the Shop building from FarmScene to Clearing for now.
         ShopUI shows a scrollable stock list at the top and the player's
         3x10 inventory grid at the bottom. The 30 inventory slots are
         scene-authored ShopInventorySlotUI objects. Clicking a sellable
@@ -225,6 +313,10 @@ Click item then click slot - alternative click-to-move
         Assets/Editor/ShopUISetup.cs rebuilds the panel (menu:
         Tools > AlderBrook > Setup Shop UI). ShopRowUI now only builds
         the buy rows; selling happens through the inventory grid.
+        Move (2026-12-02): the Shop building and ShopUI Canvas were moved
+        into Clearing; FarmScene currently has no shop. The ShopUI keeps its
+        PersistentUI marker and its playerController reference is null at
+        edit time, relying on PlayerController.Instance at runtime.
     UI sprites (2026-12-02):
         Assets/Editor/UISpriteSetup.cs applies Assets/Sprites/
         InventoryCell.png to all 40 InventorySlotUI slots, all 30
@@ -263,19 +355,28 @@ Click item then click slot - alternative click-to-move
 ====================================================================
 7. CURRENT STATE (update this section every time the project changes)
 ====================================================================
-- OVERALL STATE: playable farm prototype in SampleScene. Movement,
+- OVERALL STATE: playable farm prototype in FarmScene. Movement,
   grass-till/watering/planting/harvesting, shop, bed/day cycle,
   inventory, and hotbar exist. Scene travel and mutated plants are not
   built yet.
-- Hierarchy in SampleScene (saved 2026-12-02):
+- Hierarchy in FarmScene (saved 2026-12-02):
       Grid
         Ground    -> Tilemap + TilemapRenderer, order -20, 31x25 GRASS
         Obstacles -> Tilemap + collider setup, order -15, EMPTY
         FarmSoil  -> Tilemap + TilemapRenderer, order -10, 20 cells
         FarmCrops -> empty root for spawned crop objects
       FarmGrid    -> FarmGrid component, wired to Grid/FarmSoil/tiles
+      SceneTransitionShadow -> shadow sprite trigger, layer 10, targets Clearing
       MapBounds   -> camera clamp target
       Main Camera -> CameraFollow2D wired to Player + MapBounds
+- Clearing scene (saved 2026-12-02): run through Setup Farm Tilemap and
+  has the same Grid > Ground (31x25 grass) / Obstacles / FarmSoil /
+  FarmCrops structure, plus FarmGrid and MapBounds. It also has a
+  SceneTransitionShadow at the left edge targeting FarmScene. Clearing
+  currently has only a Main Camera: CameraFollow2D.mapBounds is wired,
+  target is null, and there is no PlayerToolController yet, so FarmGrid
+  still logs the "assign tool controller" warning until a Player is added.
+  Its shadow also becomes the arrival spawn point once a Player exists.
 - The editor setup tool HAS been run successfully (Editor.log):
   "Grid origin set to (-0.5,-0.5)" and "Farm tilemap ready. Migrated 20
   legacy plot cells onto FarmSoil."
@@ -301,16 +402,20 @@ Click item then click slot - alternative click-to-move
   hoeable unless the overlay is painted there.
 - Soil decay is live: empty, unwatered tilled cells have a 25% chance
   each new day to revert to SoilUntilled (FarmGrid.revertChance = 0.25).
+- Farm state now survives scene transitions within a play session:
+  tilled/watered cells and planted crops are saved per scene on unload and
+  restored (with crop views) on load via FarmStateStore.
 - Tilling fix: FarmGrid auto-finds FarmSoil under the Grid if that
   reference is missing, and Till warns/fails if no FarmSoil tilemap
   exists. If a live scene still looks stale, run
-  Tools > AlderBrook > Setup Farm Tilemap or reopen SampleScene.
-- Shop UI is now Stardew-style: ShopPanel has a scrollable stock list
-  (ShopScroll > Viewport > Content), money label, close button, and a
-  bottom InventoryPanel with 30 ShopInventorySlotUI slots. Selling is
-  click-based; Shift-click sells the whole stack. Tools are gray and
-  unclickable. ShopUI Canvas order is 30, with ShopDim behind it covering
-  the whole screen.
+  Tools > AlderBrook > Setup Farm Tilemap or reopen FarmScene.
+- Shop UI is now Stardew-style and lives in Clearing: ShopPanel has a
+  scrollable stock list (ShopScroll > Viewport > Content), money label,
+  close button, and a bottom InventoryPanel with 30 ShopInventorySlotUI
+  slots. Selling is click-based; Shift-click sells the whole stack. Tools
+  are gray and unclickable. ShopUI Canvas order is 30, with ShopDim behind
+  it covering the whole screen. The Shop building and ShopUI Canvas were
+  moved out of FarmScene for now.
 - InventoryCell.png is on all hotbar/inventory/shop slots, the held cell,
   the ShopRow buy buttons, and the shop CloseButton. UICanvasBackground.png
   is on the hotbar panel, inventory panel, shop panel, shop scroll, and
@@ -332,6 +437,13 @@ Click item then click slot - alternative click-to-move
 - Cleanup is done: no legacy FarmPlot objects/scripts/prefab remain, and
   the tools are now the single data-driven FarmToolData type (Till/Water)
   plus SeedItemData.
+- Folder cleanup 2026-12-02: tool data moved to Assets/Data/Tools; item
+  data moved to Assets/Data/Items; InputSystem_Actions moved to
+  Assets/Input; duplicate Sprites/SoilUntilled.asset removed; one-shot
+  runner scripts and sentinels removed. Renamed white square.png ->
+  WhiteSquare.png, PlayerIdleTemp 1.png -> PlayerIdleTemp.png, and
+  SampleSceneProfile -> FarmSceneProfile. Scene hierarchies were already
+  readable and were left intact.
 - Cheat-sheet compliance pass done 2026-11-29: added Header/Tooltip/Range
   attributes, kept method comments short and non-redundant, made
   internal-only members private, exposed inventory items and shop stock
@@ -342,9 +454,9 @@ Click item then click slot - alternative click-to-move
   TextureImporter.spritesheet path and simplified grass setup to load the
   prepared Grass_0..15 Tile assets. FarmGrid auto-finds missing FarmSoil
   tilemaps. No Canvas or UI is created by gameplay scripts; HUD, shop,
-  inventory, energy, and fade canvases remain authored in SampleScene.
-  Editor-only one-shot runners apply pending scene setups and delete
-  their sentinel afterward.
+  inventory, energy, and fade canvases remain scene-authored. Temporary
+  one-shot runner scripts and sentinels were removed in the 2026-12-02
+  cleanup; only menu-based editor setup tools remain.
 - Final systems audit 2026-12-02: all scripts compile without errors or
   warnings; new scripts use SerializeField/Header/Tooltip, Update vs
   FixedUpdate, singleton/null guards, and short comments. ShopDim and
@@ -393,12 +505,27 @@ FARM SOIL LAYER:
 - In any scene that needs farming, also run
   Tools > AlderBrook > Setup Farm Tilemap so that scene gets FarmSoil,
   FarmCrops, a FarmGrid, and a wired player tool controller.
+- Clearing has been through this setup. It still needs a Player and
+  PlayerToolController before farming/tool use works there.
+- For scene exits, run Tools > AlderBrook > Setup Scene Transition
+  Trigger in each scene. It creates SceneTransitionShadow, sets the
+  destination scene, sets the arrival spawnOffset, and adds
+  FarmScene/Clearing to Build Settings. Move or resize the shadow object
+  to match the exit area. Arrival spawns use the destination shadow.
+- DayManager persists across scene loads, so the date/clock continue
+  rather than resetting when moving FarmScene <-> Clearing.
+- The Player persists too; the destination shadow moves the same Player
+  (with inventory/energy/wallet) into the new scene.
+- HUDCanvas/InventoryCanvas/ShopUI/EnergyCanvas/FadeCanvas/EventSystem
+  are persistent UI roots, so the HUD and menus work in every scene.
+- FarmStateStore keeps per-scene farm cells in memory across scene loads;
+  tilled/watered soil and planted crop views return when the scene reloads.
 
 ====================================================================
 10. OPTIONAL / NEXT STEPS
 ====================================================================
 - Immediate: make/bring in sidewalk and water tiles; paint Obstacles
-  with water in SampleScene. Grass Ground already auto-fits MapBounds.
+  with water in FarmScene. Grass Ground already auto-fits MapBounds.
 - Optional: add a Pixel Perfect Camera (PPU 32) per scene for crisp
   pixel art (cheat sheet Section 8).
 - Farm polish: save/load the FarmGrid cell dictionary per save slot;
@@ -419,20 +546,25 @@ FARM SOIL LAYER:
 - Gameplay scripts: Assets/Scripts (Camera, Core, Economy, Farming,
   Interaction, Inventory, Player, Shop, Tools).
     Farm logic: Assets/Scripts/Farming/FarmGrid.cs +
-                Assets/Scripts/Farming/FarmCropView.cs
+                Assets/Scripts/Farming/FarmCropView.cs +
+                Assets/Scripts/Farming/FarmStateStore.cs
     Tools: Assets/Scripts/Tools/FarmToolData.cs (Till/Water),
            BasicToolData.cs (Pickaxe/Axe/future fishing rod),
            SeedItemData.cs, and abstract ToolData.cs.
-           Tool assets: HoeTool.asset, WateringCanTool.asset,
-           Pickaxe.asset, Axe.asset.
+           Tool assets: Assets/Data/Tools/HoeTool.asset,
+           WateringCanTool.asset, Pickaxe.asset, Axe.asset.
+           Item assets: Assets/Data/Items/Turnip.asset, TurnipSeeds.asset.
     Energy: Assets/Scripts/Player/PlayerEnergy.cs +
             Assets/Scripts/Core/EnergyUI.cs
+    Scene exit: Assets/Scripts/Core/SceneTransitionTrigger.cs
 - Editor tools: Assets/Editor (MapHierarchySetup.cs,
   TilePaletteSetup.cs, FarmTilemapSetup.cs, ShopUISetup.cs,
-  EnergyUISetup.cs, ToolSetup.cs).
+  EnergyUISetup.cs, ToolSetup.cs, UISpriteSetup.cs,
+  SceneTransitionSetup.cs, PersistentUISetup.cs).
 - Palette asset: Assets/Tilemaps/Palettes/AlderBrook.prefab
 - Tile assets:  Assets/Tilemaps/Tiles (soil tiles created by setup)
-- Scene:        Assets/Scenes/SampleScene.unity
+- Scenes:       Assets/Scenes/FarmScene.unity (active farm, no shop)
+                Assets/Scenes/Clearing.unity (tilemap/grid + Shop/ShopUI)
 - Docs: Context.txt is the LIVING project doc and must be updated on
   every change (overall function + current state). WriteUp.txt,
   Controls.txt, and the cheat sheet are also in the project root

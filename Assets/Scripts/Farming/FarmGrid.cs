@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
 
 // Owns the tile-based farm. Ground stays painted once; tilled and watered soil
@@ -97,6 +98,8 @@ public class FarmGrid : MonoBehaviour
         {
             Debug.LogWarning("FarmGrid has no FarmSoil tilemap. Run Tools > AlderBrook > Setup Farm Tilemap.", this);
         }
+
+        LoadState();
     }
 
     // Finds a tilemap child by name when a serialized reference is missing.
@@ -112,10 +115,66 @@ public class FarmGrid : MonoBehaviour
         GameEvents.NewDay.AddListener(OnNewDay);
     }
 
-    // Removes the daily growth listener.
+    // Saves the farm state before the scene unloads, then removes the listener.
     private void OnDisable()
     {
+        SaveState();
         GameEvents.NewDay.RemoveListener(OnNewDay);
+    }
+
+    // Copies the runtime cells into the per-scene in-memory store.
+    private void SaveState()
+    {
+        if (!Application.isPlaying) return;
+
+        string sceneName = gameObject.scene.name;
+        if (string.IsNullOrEmpty(sceneName)) sceneName = SceneManager.GetActiveScene().name;
+
+        List<FarmCellState> saved = new List<FarmCellState>(cells.Count);
+        foreach (KeyValuePair<Vector3Int, FarmCell> pair in cells)
+        {
+            FarmCell farmCell = pair.Value;
+            saved.Add(new FarmCellState
+            {
+                cell = pair.Key,
+                crop = farmCell.crop,
+                daysGrown = farmCell.daysGrown,
+                wateredToday = farmCell.wateredToday
+            });
+        }
+
+        FarmStateStore.Save(sceneName, saved);
+    }
+
+    // Restores saved cells, soil tiles, and crop views after a scene loads.
+    private void LoadState()
+    {
+        if (!Application.isPlaying) return;
+
+        string sceneName = gameObject.scene.name;
+        if (string.IsNullOrEmpty(sceneName)) sceneName = SceneManager.GetActiveScene().name;
+
+        List<FarmCellState> saved = FarmStateStore.Load(sceneName);
+        if (saved == null || saved.Count == 0) return;
+
+        foreach (FarmCellState state in saved)
+        {
+            FarmCell farmCell = new FarmCell
+            {
+                crop = state.crop,
+                daysGrown = state.daysGrown,
+                wateredToday = state.wateredToday
+            };
+
+            cells[state.cell] = farmCell;
+            RefreshSoil(state.cell);
+
+            if (farmCell.crop != null)
+            {
+                farmCell.view = CreateCropView(state.cell);
+                if (farmCell.view != null) farmCell.view.UpdateVisual(farmCell.crop, farmCell.daysGrown);
+            }
+        }
     }
 
     // True when the cell is tilled and empty.

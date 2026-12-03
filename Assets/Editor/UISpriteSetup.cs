@@ -10,7 +10,7 @@ public static class UISpriteSetup
 {
     private const string CellSpritePath = "Assets/Sprites/InventoryCell.png";
     private const string CanvasSpritePath = "Assets/Sprites/UICanvasBackground.png";
-    private const string WhiteSquarePath = "Assets/Sprites/white square.png";
+    private const string WhiteSquarePath = "Assets/Sprites/WhiteSquare.png";
     private const string ShopRowPrefabPath = "Assets/Prefab/ShopRow.prefab";
     private const string ShopCanvasName = "ShopUI";
     private const string ShopDimName = "ShopDim";
@@ -51,7 +51,7 @@ public static class UISpriteSetup
     // Batch-mode entry point: opens the farm scene, applies sprites, and saves it.
     public static void SetupAndSave()
     {
-        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/FarmScene.unity", OpenSceneMode.Single);
         Setup();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);

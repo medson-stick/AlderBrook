@@ -159,7 +159,7 @@ public static class ShopUISetup
     // Batch-mode entry point: opens the farm scene, rebuilds the shop, and saves it.
     public static void SetupAndSave()
     {
-        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/FarmScene.unity", OpenSceneMode.Single);
         Setup();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 // Handles inventory and hotbar input from PlayerInput.
 public class InventoryInput : MonoBehaviour
@@ -13,9 +14,26 @@ public class InventoryInput : MonoBehaviour
 
     private int lastScrollFrame = -1;
 
+    // Re-finds the scene UI after scene loads.
+    private void OnEnable()
+    {
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private void OnDisable()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+    }
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        EnsureReferences();
+    }
+
     // Tab toggles the inventory panel. PlayerInput only sends "performed" for buttons.
     public void OnToggleInventory(InputValue value)
     {
+        EnsureReferences();
         if (value.isPressed && inventoryUI != null) inventoryUI.Toggle();
     }
 
@@ -34,6 +52,7 @@ public class InventoryInput : MonoBehaviour
     // Mouse wheel cycles the hotbar while the inventory is closed.
     public void OnHotbarScroll(InputValue value)
     {
+        EnsureReferences();
         if (inventoryUI == null || toolController == null || inventoryUI.IsOpen) return;
         if (lastScrollFrame == Time.frameCount) return;
 
@@ -48,6 +67,18 @@ public class InventoryInput : MonoBehaviour
     // Selects a hotbar slot when its number key is pressed.
     private void SelectHotbar(int index, InputValue value)
     {
+        EnsureReferences();
         if (value.isPressed && inventoryUI != null) inventoryUI.SelectHotbar(index);
+    }
+
+    // Re-finds the scene UI and persistent tool controller when needed.
+    private void EnsureReferences()
+    {
+        if (inventoryUI == null) inventoryUI = InventoryUI.Instance;
+        if (toolController != null) return;
+
+        PlayerController player = PlayerController.Instance;
+        if (player != null) toolController = player.GetComponent<PlayerToolController>();
+        if (toolController == null) toolController = FindFirstObjectByType<PlayerToolController>();
     }
 }

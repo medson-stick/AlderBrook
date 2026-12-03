@@ -6,6 +6,9 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(PlayerInput))]
 public class PlayerController : MonoBehaviour
 {
+    // Single player instance that survives scene changes.
+    public static PlayerController Instance { get; private set; }
+
     [Header("Movement")]
     [Tooltip("Maximum movement speed in world units per second.")]
     [Range(0f, 10f)]
@@ -26,6 +29,15 @@ public class PlayerController : MonoBehaviour
     // Caches the components and sets up physics.
     private void Awake()
     {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+
         rb = GetComponent<Rigidbody2D>();
         playerInput = GetComponent<PlayerInput>();
         if (spriteRenderer == null) spriteRenderer = GetComponentInChildren<SpriteRenderer>();

@@ -65,7 +65,7 @@ public static class FarmTilemapSetup
     // Batch-mode entry point: opens the farm scene, runs setup, and saves it.
     public static void SetupAndSave()
     {
-        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/FarmScene.unity", OpenSceneMode.Single);
         Setup();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);

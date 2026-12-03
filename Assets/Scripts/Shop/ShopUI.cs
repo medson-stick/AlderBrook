@@ -6,6 +6,9 @@ using UnityEngine.InputSystem;
 // player's inventory grid on the bottom for selling.
 public class ShopUI : MonoBehaviour
 {
+    // Single shop UI that survives scene changes.
+    public static ShopUI Instance { get; private set; }
+
     [Header("References")]
     [Tooltip("Root panel hidden while the shop is closed.")]
     [SerializeField] private GameObject panel;
@@ -36,6 +39,13 @@ public class ShopUI : MonoBehaviour
     // Finds and binds the scene-authored inventory slots.
     private void Awake()
     {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
         if (inventoryGrid == null) return;
 
         inventorySlots = inventoryGrid.GetComponentsInChildren<ShopInventorySlotUI>(true);
@@ -48,8 +58,18 @@ public class ShopUI : MonoBehaviour
     // Hides the panel when the scene starts.
     private void Start()
     {
+        EnsurePlayerController();
         if (panel != null) panel.SetActive(false);
         if (screenOverlay != null) screenOverlay.SetActive(false);
+    }
+
+    // Re-finds the persistent player if the scene reference was replaced.
+    private void EnsurePlayerController()
+    {
+        if (playerController != null) return;
+
+        playerController = PlayerController.Instance;
+        if (playerController == null) playerController = FindFirstObjectByType<PlayerController>();
     }
 
     // Opens the shop, fills the lists, and pauses the game.
@@ -59,6 +79,7 @@ public class ShopUI : MonoBehaviour
 
         activeShop = shop;
         previousTimeScale = Time.timeScale;
+        EnsurePlayerController();
         if (screenOverlay != null) screenOverlay.SetActive(true);
         if (panel != null) panel.SetActive(true);
         if (playerController != null) playerController.SetInputEnabled(false);

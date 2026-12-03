@@ -92,7 +92,7 @@ public static class EnergyUISetup
     // Batch-mode entry point: opens the farm scene, builds the bar, and saves it.
     public static void SetupAndSave()
     {
-        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/FarmScene.unity", OpenSceneMode.Single);
         Setup();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);

@@ -27,9 +27,26 @@ public class CameraFollow2D : MonoBehaviour
         cam = GetComponent<Camera>();
     }
 
+    // Finds the persistent player when the scene camera starts without one.
+    private void Start()
+    {
+        EnsureTarget();
+    }
+
+    // Finds the persistent player, preferring the surviving instance.
+    private void EnsureTarget()
+    {
+        if (target != null) return;
+
+        PlayerController player = PlayerController.Instance;
+        if (player == null) player = FindFirstObjectByType<PlayerController>();
+        if (player != null) target = player.transform;
+    }
+
     // Moves the camera after all normal updates.
     private void LateUpdate()
     {
+        if (target == null) EnsureTarget();
         if (target == null) return;
 
         Vector3 targetPosition = target.position + offset;

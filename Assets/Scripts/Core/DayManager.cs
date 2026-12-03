@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 // Tracks the current day and time.
 public class DayManager : MonoBehaviour
@@ -16,14 +17,23 @@ public class DayManager : MonoBehaviour
     [Tooltip("Hour that ends the day and triggers the sleep transition.")]
     [SerializeField] private int dayEndHour = 26;
 
-    [Tooltip("Real seconds per in-game minute. Zero stops the clock.")]
+    [Tooltip("Real seconds per in-game minute. 0.7 matches Stardew's pace.")]
     [Range(0f, 10f)]
-    [SerializeField] private float secondsPerGameMinute = 1f;
+    [SerializeField] private float secondsPerGameMinute = 0.7f;
 
     [Header("Day Transition")]
     [Tooltip("Seconds for the fade out and fade in during a day change.")]
     [Range(0f, 3f)]
     [SerializeField] private float fadeDuration = 0.5f;
+
+    [Header("Scene Transition")]
+    [Tooltip("Seconds for the fade out and fade in during a scene change.")]
+    [Range(0f, 3f)]
+    [SerializeField] private float sceneFadeDuration = 0.35f;
+
+    [Header("Pass Out")]
+    [Tooltip("Offset from the Bed where the player wakes after passing out.")]
+    [SerializeField] private Vector3 bedSpawnOffset = new Vector3(0f, 1f, 0f);
 
     [Header("Scene References")]
     [Tooltip("Optional fade overlay. Found in the scene when left empty.")]
@@ -39,6 +49,7 @@ public class DayManager : MonoBehaviour
     private int currentMinute;
     private float minuteTimer;
     private bool isChangingDay;
+    private bool isSceneTransitioning;
 
     // Keeps only one DayManager alive and caches the fade and player.
     private void Awake()
@@ -49,9 +60,28 @@ public class DayManager : MonoBehaviour
             return;
         }
         Instance = this;
+        DontDestroyOnLoad(gameObject);
 
         if (screenFader == null) screenFader = FindFirstObjectByType<ScreenFader>();
         if (playerController == null) playerController = FindFirstObjectByType<PlayerController>();
+    }
+
+    // Subscribes to scene loads so the clock keeps running across scenes.
+    private void OnEnable()
+    {
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private void OnDisable()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+    }
+
+    // Re-finds the fade overlay and player in the newly loaded scene.
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (screenFader == null) screenFader = FindFirstObjectByType<ScreenFader>();
+        if (playerController == null) playerController = PlayerController.Instance;
     }
 
     // Sets the starting day and time.
@@ -87,7 +117,7 @@ public class DayManager : MonoBehaviour
 
         if (currentHour >= dayEndHour)
         {
-            StartNewDay();
+            StartNewDay(true);
             return;
         }
 
@@ -97,17 +127,52 @@ public class DayManager : MonoBehaviour
     // Starts the fade-out, advances the day, then fades back in.
     public void StartNewDay()
     {
-        if (isChangingDay) return;
-        StartCoroutine(NewDayRoutine());
+        StartNewDay(false);
+    }
+
+    // Pass out=true moves the player to the bed before the next day starts.
+    public void StartNewDay(bool passOut)
+    {
+        if (isChangingDay || isSceneTransitioning) return;
+        StartCoroutine(NewDayRoutine(passOut));
+    }
+
+    // Fades out, loads another scene, then fades back in.
+    public bool StartSceneTransition(string sceneName)
+    {
+        if (string.IsNullOrEmpty(sceneName)) return false;
+        if (isChangingDay || isSceneTransitioning) return false;
+
+        StartCoroutine(SceneTransitionRoutine(sceneName));
+        return true;
+    }
+
+    // Handles the scene fade-out, load, and fade-in on the persistent manager.
+    private IEnumerator SceneTransitionRoutine(string sceneName)
+    {
+        isSceneTransitioning = true;
+        if (playerController != null) playerController.SetInputEnabled(false);
+
+        if (screenFader != null) yield return screenFader.FadeOut(sceneFadeDuration);
+
+        SceneManager.LoadScene(sceneName);
+        yield return null;
+
+        if (screenFader != null) yield return screenFader.FadeIn(sceneFadeDuration);
+        if (playerController != null) playerController.SetInputEnabled(true);
+        isSceneTransitioning = false;
     }
 
     // Handles the full day transition.
-    private IEnumerator NewDayRoutine()
+    private IEnumerator NewDayRoutine(bool passOut)
     {
         isChangingDay = true;
-        if (playerController != null) playerController.SetInputEnabled(false);
+        PlayerController player = playerController != null ? playerController : PlayerController.Instance;
+        if (player != null) player.SetInputEnabled(false);
 
         if (screenFader != null) yield return screenFader.FadeOut(fadeDuration);
+
+        if (passOut) MovePlayerToBed(player);
 
         CurrentDay++;
         currentHour = dayStartHour;
@@ -117,9 +182,28 @@ public class DayManager : MonoBehaviour
         GameEvents.TimeChanged.Invoke();
 
         if (screenFader != null) yield return screenFader.FadeIn(fadeDuration);
-        if (playerController != null) playerController.SetInputEnabled(true);
+        if (player != null) player.SetInputEnabled(true);
 
         isChangingDay = false;
+    }
+
+    // Moves the player onto the Bed when they pass out at day end.
+    private void MovePlayerToBed(PlayerController player)
+    {
+        if (player == null) return;
+
+        Bed bed = FindFirstObjectByType<Bed>();
+        if (bed == null) return;
+
+        Vector3 spawn = bed.transform.position + bedSpawnOffset;
+        player.transform.position = spawn;
+
+        Rigidbody2D body = player.GetComponent<Rigidbody2D>();
+        if (body != null)
+        {
+            body.position = spawn;
+            body.linearVelocity = Vector2.zero;
+        }
     }
 
     // Returns the current time as a 12-hour clock string.

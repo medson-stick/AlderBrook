@@ -7,8 +7,8 @@ using UnityEngine.SceneManagement;
 // to the player's starting inventory.
 public static class ToolSetup
 {
-    private const string PickaxePath = "Assets/Pickaxe.asset";
-    private const string AxePath = "Assets/Axe.asset";
+    private const string PickaxePath = "Assets/Data/Tools/Pickaxe.asset";
+    private const string AxePath = "Assets/Data/Tools/Axe.asset";
     private const string PickaxeSpritePath = "Assets/Sprites/Pickaxe.png";
     private const string AxeSpritePath = "Assets/Sprites/Axe.png";
     private const int ToolEnergyCost = 5;
@@ -19,9 +19,9 @@ public static class ToolSetup
         BasicToolData pickaxe = CreateOrLoadTool(PickaxePath, "Pickaxe", PickaxeSpritePath);
         BasicToolData axe = CreateOrLoadTool(AxePath, "Axe", AxeSpritePath);
 
-        SetEnergyCost("Assets/HoeTool.asset", ToolEnergyCost);
-        SetEnergyCost("Assets/WateringCanTool.asset", ToolEnergyCost);
-        SetEnergyCost("Assets/TurnipSeeds.asset", 0);
+        SetEnergyCost("Assets/Data/Tools/HoeTool.asset", ToolEnergyCost);
+        SetEnergyCost("Assets/Data/Tools/WateringCanTool.asset", ToolEnergyCost);
+        SetEnergyCost("Assets/Data/Items/TurnipSeeds.asset", 0);
 
         PlayerInventory inventory = Object.FindFirstObjectByType<PlayerInventory>();
         if (inventory == null)
@@ -41,7 +41,7 @@ public static class ToolSetup
     // Batch-mode entry point: opens the farm scene, sets up tools, and saves it.
     public static void SetupAndSave()
     {
-        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
+        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/FarmScene.unity", OpenSceneMode.Single);
         Setup();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);

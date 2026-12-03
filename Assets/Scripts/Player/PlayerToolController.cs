@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using TMPro;
 
 // Handles hotbar selection, tool use, and the target-cell highlight.
@@ -56,6 +57,32 @@ public class PlayerToolController : MonoBehaviour
     private void Start()
     {
         SelectSlot(selectedSlotIndex);
+    }
+
+    // Re-finds scene-specific references after a scene load.
+    private void OnEnable()
+    {
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private void OnDisable()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+    }
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (targetCamera == null) targetCamera = Camera.main;
+        if (farmGrid == null) farmGrid = FarmGrid.Instance;
+        if (selectedToolText == null) selectedToolText = FindHotbarLabel();
+        UpdateToolLabel();
+    }
+
+    // Finds the hotbar label in the current scene, if one exists.
+    private static TMP_Text FindHotbarLabel()
+    {
+        GameObject labelObject = GameObject.Find("HotbarLabel");
+        return labelObject != null ? labelObject.GetComponent<TMP_Text>() : null;
     }
 
     // Toggles the highlight with Left Alt and keeps it on the active cell.
@@ -132,6 +159,8 @@ public class PlayerToolController : MonoBehaviour
     private bool TryGetCellUnderMouse(out Vector3Int cell)
     {
         cell = default;
+        if (targetCamera == null) targetCamera = Camera.main;
+        if (farmGrid == null) farmGrid = FarmGrid.Instance;
         if (targetCamera == null || Mouse.current == null || farmGrid == null || farmGrid.Grid == null) return false;
 
         Vector2 screenPosition = Mouse.current.position.ReadValue();
@@ -188,6 +217,9 @@ public class PlayerToolController : MonoBehaviour
     private void UpdateHighlight()
     {
         if (highlightRenderer == null) return;
+
+        if (farmGrid == null) farmGrid = FarmGrid.Instance;
+        if (targetCamera == null) targetCamera = Camera.main;
 
         bool inventoryOpen = InventoryUI.Instance != null && InventoryUI.Instance.IsOpen;
         bool gamePaused = Time.timeScale == 0f;

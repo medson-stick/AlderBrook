@@ -70,10 +70,21 @@ public class InventoryUI : MonoBehaviour
     // Subscribes to inventory changes and hides the full grid at startup.
     private void Start()
     {
+        EnsureToolController();
         if (PlayerInventory.Instance != null) PlayerInventory.Instance.onInventoryChanged.AddListener(Refresh);
 
         Close();
         Refresh();
+    }
+
+    // Prefers the tool controller on the persistent Player.
+    private void EnsureToolController()
+    {
+        if (toolController != null) return;
+
+        PlayerController player = PlayerController.Instance;
+        if (player != null) toolController = player.GetComponent<PlayerToolController>();
+        if (toolController == null) toolController = FindFirstObjectByType<PlayerToolController>();
     }
 
     // Removes the inventory listener when the UI is destroyed.
@@ -173,6 +184,7 @@ public class InventoryUI : MonoBehaviour
     public void Refresh()
     {
         if (PlayerInventory.Instance == null) return;
+        EnsureToolController();
 
         if (toolController != null) toolController.SelectSlot(toolController.SelectedSlotIndex);
         int selected = toolController != null ? toolController.SelectedSlotIndex : 0;

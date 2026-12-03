@@ -25,6 +25,7 @@ public class Shop : MonoBehaviour, IInteractive
     // Opens the shop UI when the player interacts.
     public void OnInteract()
     {
+        if (shopUI == null) shopUI = ShopUI.Instance;
         if (shopUI != null) shopUI.Open(this);
     }
 
