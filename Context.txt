@@ -1,5 +1,5 @@
 ALDERBROOK - PROJECT CONTEXT
-Last updated: 2026-11-29 (tile highlight + Left Alt toggle added)
+Last updated: 2026-12-02 (grass Ground painted; hoe now tills grass cells)
 
 ====================================================================
 0. HOW TO MAINTAIN THIS FILE (READ FIRST)
@@ -92,8 +92,10 @@ Click item then click slot - alternative click-to-move
     Obstacles -> flat blocking terrain (water, low walls). Has colliders.
     FarmSoil  -> the CHANGEABLE soil overlay (untilled/tilled/watered).
 - Ground is the "base map": paint it once and do not repaint it for
-  farming. Tilling and watering only swap tiles on FarmSoil, exactly
-  how Stardew overlays a dirt/tilled texture on top of the terrain.
+  farming. It now holds the grass. Tilling and watering only swap tiles
+  on FarmSoil, exactly how Stardew overlays a dirt/tilled texture on top
+  of the terrain. FarmGrid refuses to till a cell unless its Ground tile
+  is one of the configured grass tiles.
 - Crops are spawned GameObjects above the soil (not painted tiles) so
   they can use the IInteractive system and later Y-sort against the
   player. Each crop object is created/removed by FarmGrid.
@@ -160,6 +162,30 @@ Click item then click slot - alternative click-to-move
         FarmSoil tilemap + FarmCrops root + FarmGrid object, creates
         Tile assets (SoilUntilled/SoilTilled/SoilWatered), then wires
         PlayerToolController.farmGrid.
+        Grass ground setup (2026-12-02): slices a 4x4 block of 32px
+        tiles out of Assets/Sprites/TempGrass.png, creates Grass_0..15
+        Tile assets, paints the empty Ground cells (x -15..15,
+        y -12..12), and wires FarmGrid.groundTilemap +
+        FarmGrid.tillableGroundTiles. SetupAndSave() is the batch-mode
+        entry point that opens SampleScene and saves it.
+    Grass hoeing (2026-12-02):
+        FarmGrid.CanTill checks Ground for a configured grass tile, so
+        the hoe only tills grass (not paths/water/empty cells). Ground
+        remains painted; tilled/watered soil is drawn on FarmSoil above
+        it, matching Stardew. FarmGrid.groundTilemap and
+        tillableGroundTiles are serialized and set by the setup menu.
+    Soil decay (2026-12-02):
+        At the start of a new day, every tilled cell that has no crop and
+        was not watered has a 25% chance (FarmGrid.revertChance) to revert
+        to the regular dirt tile (SoilUntilled). Reverted cells are removed
+        from FarmGrid's cell dictionary, so they must be hoed again.
+        Planted crops and watered cells never revert; watered crops grow.
+    Reference safety (2026-12-02):
+        FarmGrid.Awake now auto-finds the Grid's "FarmSoil" and "Ground"
+        tilemap children when their serialized references are missing, and
+        Till refuses to run (instead of silently marking a cell) when no
+        FarmSoil tilemap is available. This fixes stale open scenes where
+        tilling appeared to do nothing.
     Modified: ToolData/SeedItemData now take
         (FarmGrid farm, Vector3Int cell) and target farm cells directly.
     Modified: PlayerToolController converts mouse world position to a
@@ -190,12 +216,12 @@ Click item then click slot - alternative click-to-move
 7. CURRENT STATE (update this section every time the project changes)
 ====================================================================
 - OVERALL STATE: playable farm prototype in SampleScene. Movement,
-  tile-based tilling/watering/planting/harvesting, shop, bed/day cycle,
+  grass-till/watering/planting/harvesting, shop, bed/day cycle,
   inventory, and hotbar exist. Scene travel and mutated plants are not
   built yet.
-- Hierarchy in SampleScene (saved 2026-11-29):
+- Hierarchy in SampleScene (saved 2026-12-02):
       Grid
-        Ground    -> Tilemap + TilemapRenderer, order -20, EMPTY
+        Ground    -> Tilemap + TilemapRenderer, order -20, 31x25 GRASS
         Obstacles -> Tilemap + collider setup, order -15, EMPTY
         FarmSoil  -> Tilemap + TilemapRenderer, order -10, 20 cells
         FarmCrops -> empty root for spawned crop objects
@@ -217,12 +243,22 @@ Click item then click slot - alternative click-to-move
   PlayerToolController.toolRange (default 1.5 units from the player).
 - The yellow target-tile highlight works and follows the mouse cell while
   a tool is selected. Left Alt toggles it.
-- Ground and Obstacles are STILL EMPTY because the grass/water/sidewalk
-  art is not made yet. MapBounds therefore still uses its fallback
-  rectangle (-16,-12 .. 16,12) instead of auto-fitting.
-- NEXT CONCRETE STEP: create the terrain tiles and paint Ground (grass,
-  sidewalk) and Obstacles (water) using the AlderBrook palette, then
-  press Play so MapBounds auto-fits to the painted Ground.
+- Ground is now painted with 775 grass cells (31x25, x -15..15,
+  y -12..12) using 16 Grass_0..15 Tile assets sliced from TempGrass.png.
+  MapBounds auto-fits to that painted Ground at runtime. Obstacles is
+  still EMPTY (water art not made yet).
+- Hoeing now requires a grass Ground tile: FarmGrid.CanTill checks
+  Ground against FarmGrid.tillableGroundTiles before adding soil, so
+  empty or future path/water cells cannot be tilled.
+- Soil decay is live: empty, unwatered tilled cells have a 25% chance
+  each new day to revert to SoilUntilled (FarmGrid.revertChance = 0.25).
+- Tilling fix: FarmGrid now auto-finds FarmSoil/Ground under the Grid if
+  those references are missing, and Till warns/fails if no FarmSoil
+  tilemap exists. If a live scene still looks stale, run
+  Tools > AlderBrook > Setup Farm Tilemap or reopen SampleScene.
+- NEXT CONCRETE STEP: paint Obstacles (water) when that art exists, or
+  start replacing TempGrass with final grass/sidewalk tiles and add
+  neighbor-aware soil borders.
 - Cleanup is done: no legacy FarmPlot objects/scripts/prefab remain, and
   the tools are now the single data-driven FarmToolData type (Till/Water)
   plus SeedItemData.
@@ -236,29 +272,31 @@ Click item then click slot - alternative click-to-move
   Tools > AlderBrook > Create Tile Palette.
 
 ====================================================================
-8. WHEN THE TILE SPRITES ARE READY (grass, water, sidewalk)
+8. TILE SPRITES / GROUND (grass is in; water + sidewalk still todo)
 ====================================================================
-1) Window > 2D > Tile Palette, select the AlderBrook palette.
-2) Drag the 32x32 PNGs from the Project window into the palette grid.
-   When asked "Generate tiles into folder", choose Assets/Tilemaps/Tiles.
-3) Select the water Tile asset(s) and set Collider Type = Grid (full
-   cell). Grass and sidewalk tiles can stay Collider Type = None.
-4) In the Tile Palette window set Active Tilemap = Ground and paint
-   grass and sidewalk. Do NOT repaint the farm field here; the field
-   lives on FarmSoil so tilling/watering can swap it.
-5) Switch Active Tilemap = Obstacles and paint water (it will block the
-   player).
-6) Press Play: MapBounds auto-fits its walls and the camera clamp to the
-   painted Ground bounds.
+- Grass is already wired: Tools > AlderBrook > Setup Farm Tilemap slices
+  TempGrass.png into Grass_0..15, paints Ground (31x25), and wires the
+  grass tiles into FarmGrid. Re-run it after changing TempGrass.png.
+- To swap in final art, replace the Grass_0..15 Tile assets (or edit the
+  grass setup) and keep them assigned to FarmGrid.tillableGroundTiles.
+- Still todo: water and sidewalk art. When ready, drag the 32x32 PNGs
+  into the AlderBrook palette, set the water Tile Collider Type = Grid,
+  paint water on Obstacles, and paint sidewalk on Ground. Sidewalk tiles
+  should NOT be added to FarmGrid.tillableGroundTiles, so they cannot be
+  hoed.
+- Press Play: MapBounds auto-fits its walls and the camera clamp to the
+  painted Ground bounds.
 
 FARM SOIL LAYER (already set up and migrated: 20 cells):
 - FarmSoil holds untilled/tilled/watered soil and changes only when a
   tool is used, not when the base map is painted.
-- To add more farmable ground, paint the untilled soil Tile onto
-  FarmSoil in the editor. FarmGrid will allow tilling those cells at
-  runtime because tilling only checks its own state dictionary.
-- To make the farm area larger later, either paint more untilled cells
-  or add a farmable-area mask/layer and reject cells outside it.
+- Tilling is gated by Ground: a cell must have a grass tile from
+  FarmGrid.tillableGroundTiles. The 20 pre-painted untilled soil cells
+  sit on top of grass and remain tillable.
+- Neglected soil (no crop, not watered) has a 25% daily chance to turn
+  back into the SoilUntilled tile and leave FarmGrid's cell dictionary.
+- To make more farmable ground later, just paint more grass onto Ground
+  (and optionally paint untilled soil onto FarmSoil for a visual plot).
 
 ====================================================================
 9. MULTI-SCENE PLAN
@@ -276,15 +314,15 @@ FARM SOIL LAYER (already set up and migrated: 20 cells):
 ====================================================================
 10. OPTIONAL / NEXT STEPS
 ====================================================================
-- Immediate: make/bring in grass, sidewalk, and water tiles; paint
-  Ground and Obstacles in SampleScene so the map has a real base layer
-  and MapBounds can auto-fit.
+- Immediate: make/bring in sidewalk and water tiles; paint Obstacles
+  with water in SampleScene. Grass Ground already auto-fits MapBounds.
 - Optional: add a Pixel Perfect Camera (PPU 32) per scene for crisp
   pixel art (cheat sheet Section 8).
 - Farm polish: save/load the FarmGrid cell dictionary per save slot;
   add neighbor-aware edge/corner soil tiles (Unity RuleTile is the
-  common tool) so tilled patches get Stardew-style borders; restrict
-  tilling to a farmable area; add a hoe "swing" cooldown and sound.
+  common tool) so tilled patches get Stardew-style borders; add a hoe
+  "swing" cooldown and sound. Tilling is already restricted to grass via
+  FarmGrid.tillableGroundTiles.
 - Later: YSortDepth script + a Props root for tall obstacles; trees and
   rocks as IInteractive prefabs; mutated plant chances; fishing.
 - Reference: C:\G4g\AlderBrook\Video Game Scripting Cheat Sheet V6.txt
