@@ -37,22 +37,6 @@ public class ShopRowUI : MonoBehaviour
         });
     }
 
-    public void SetupForSell(Shop shop, ItemData item, ShopUI shopUI)
-    {
-        if (item == null) return;
-
-        SetDisplay(item, item.sellPrice);
-        if (actionText != null) actionText.text = "Sell";
-        if (actionButton == null) return;
-
-        actionButton.onClick.RemoveAllListeners();
-        actionButton.onClick.AddListener(() =>
-        {
-            shop.Sell(item);
-            shopUI.Refresh();
-        });
-    }
-
     private void SetDisplay(ItemData item, int price)
     {
         if (item == null) return;

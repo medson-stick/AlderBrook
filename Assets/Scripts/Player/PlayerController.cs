@@ -14,6 +14,11 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Sprite renderer flipped to face left or right.")]
     [SerializeField] private SpriteRenderer spriteRenderer;
 
+    [Header("Low Energy")]
+    [Tooltip("Speed multiplier while energy is at or below 15%.")]
+    [Range(0.1f, 1f)]
+    [SerializeField] private float lowEnergySpeedMultiplier = 0.5f;
+
     private Rigidbody2D rb;
     private PlayerInput playerInput;
     private Vector2 moveInput;
@@ -39,7 +44,15 @@ public class PlayerController : MonoBehaviour
     private void FixedUpdate()
     {
         Vector2 movement = moveInput.normalized;
-        rb.linearVelocity = movement * moveSpeed;
+        float speed = moveSpeed;
+
+        // Low energy makes the player walk slower.
+        if (PlayerEnergy.Instance != null && PlayerEnergy.Instance.IsLowEnergy)
+        {
+            speed *= lowEnergySpeedMultiplier;
+        }
+
+        rb.linearVelocity = movement * speed;
 
         if (movement.sqrMagnitude > 0.01f && spriteRenderer != null)
         {

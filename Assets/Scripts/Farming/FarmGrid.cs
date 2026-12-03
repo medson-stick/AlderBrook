@@ -6,19 +6,15 @@ using UnityEngine.Tilemaps;
 // are swapped on the FarmSoil tilemap, and crops are spawned as objects on top.
 public class FarmGrid : MonoBehaviour
 {
+    private const string SoilTilemapName = "FarmSoil";
+    private const string CropRootName = "FarmCrops";
+
     [Header("Tilemaps")]
     [Tooltip("Grid that owns the tilemaps.")]
     [SerializeField] private Grid grid;
 
     [Tooltip("Tilemap that renders untilled, tilled, and watered soil.")]
     [SerializeField] private Tilemap soilTilemap;
-
-    [Header("Grass Ground")]
-    [Tooltip("Base ground tilemap. Tilling only succeeds where a tillable ground tile is painted.")]
-    [SerializeField] private Tilemap groundTilemap;
-
-    [Tooltip("Ground tiles the hoe can till. Leave empty to accept any painted ground tile.")]
-    [SerializeField] private TileBase[] tillableGroundTiles;
 
     [Header("Soil Tiles")]
     [Tooltip("Tile painted after a cell is tilled.")]
@@ -77,17 +73,22 @@ public class FarmGrid : MonoBehaviour
         if (grid == null) grid = GetComponentInParent<Grid>();
         if (grid == null) Debug.LogError("FarmGrid needs a Grid reference.", this);
 
-        if (grid != null)
+        if (grid != null && soilTilemap == null)
         {
-            if (soilTilemap == null) soilTilemap = FindChildTilemap(grid.transform, "FarmSoil");
-            if (groundTilemap == null) groundTilemap = FindChildTilemap(grid.transform, "Ground");
+            soilTilemap = FindChildTilemap(grid.transform, SoilTilemapName);
         }
 
-        if (cropRoot == null && grid != null) cropRoot = grid.transform.Find("FarmCrops");
+        if (soilTilemap == null)
+        {
+            GameObject soilObject = GameObject.Find(SoilTilemapName);
+            if (soilObject != null) soilTilemap = soilObject.GetComponent<Tilemap>();
+        }
+
+        if (cropRoot == null && grid != null) cropRoot = grid.transform.Find(CropRootName);
 
         if (cropRoot == null)
         {
-            GameObject root = new GameObject("FarmCrops");
+            GameObject root = new GameObject(CropRootName);
             root.transform.SetParent(transform, false);
             cropRoot = root.transform;
         }
@@ -123,29 +124,24 @@ public class FarmGrid : MonoBehaviour
         return cells.TryGetValue(cell, out FarmCell farmCell) && farmCell.crop == null;
     }
 
-    // True when the hoe can turn this grass/ground cell into tilled soil.
+    // True when the cell is painted with untilled soil on the FarmSoil layer.
     public bool CanTill(Vector3Int cell)
     {
         if (cells.ContainsKey(cell)) return false;
-        return IsTillableGround(cell);
+        return IsUntilledSoil(cell);
     }
 
-    // Checks the base ground tilemap so only painted grass can be tilled.
-    private bool IsTillableGround(Vector3Int cell)
+    // Any FarmSoil tile that is not already tilled or watered counts as untilled.
+    // This also accepts duplicate/embedded versions of the SoilUntilled tile.
+    private bool IsUntilledSoil(Vector3Int cell)
     {
-        if (groundTilemap == null) return true;
+        if (soilTilemap == null) return false;
 
-        TileBase groundTile = groundTilemap.GetTile(cell);
-        if (groundTile == null) return false;
-
-        if (tillableGroundTiles == null || tillableGroundTiles.Length == 0) return true;
-
-        for (int i = 0; i < tillableGroundTiles.Length; i++)
-        {
-            if (tillableGroundTiles[i] == groundTile) return true;
-        }
-
-        return false;
+        TileBase soilTile = soilTilemap.GetTile(cell);
+        if (soilTile == null) return false;
+        if (soilTile == untilledTile) return true;
+        if (soilTile == tilledTile || soilTile == wateredTile) return false;
+        return true;
     }
 
     // True when a planted crop has finished growing.
@@ -155,7 +151,7 @@ public class FarmGrid : MonoBehaviour
         return farmCell.daysGrown >= farmCell.crop.daysToGrow;
     }
 
-    // Tills an untilled grass cell by adding farm data and drawing the soil tile.
+    // Tills an untilled soil cell by adding farm data and drawing the tilled tile.
     public bool Till(Vector3Int cell)
     {
         if (!CanTill(cell)) return false;

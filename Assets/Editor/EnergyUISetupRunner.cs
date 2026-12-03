@@ -4,13 +4,13 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// One-shot helper that runs the grass setup inside the already-open editor.
+// One-shot helper that runs the energy setup inside the already-open editor.
 [InitializeOnLoad]
-public static class GrassSetupRunner
+public static class EnergyUISetupRunner
 {
-    private const string SentinelName = "Assets/Editor/.run_grass_setup";
+    private const string SentinelName = "Assets/Editor/.run_energy_ui_setup";
 
-    static GrassSetupRunner()
+    static EnergyUISetupRunner()
     {
         EditorApplication.delayCall += TryRun;
     }
@@ -26,15 +26,12 @@ public static class GrassSetupRunner
             return;
         }
 
-        if (EditorApplication.isPlayingOrWillChangePlaymode)
-        {
-            return;
-        }
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
 
         Scene scene = SceneManager.GetActiveScene();
         if (scene.name != "SampleScene")
         {
-            Debug.LogWarning("Grass setup is waiting for SampleScene to be opened.");
+            Debug.LogWarning("Energy UI setup is waiting for SampleScene to be opened.");
             return;
         }
 
@@ -42,11 +39,11 @@ public static class GrassSetupRunner
         DeleteMeta(sentinel);
 
         bool wasDirty = scene.isDirty;
-        FarmTilemapSetup.Setup();
+        EnergyUISetup.Setup();
         if (!wasDirty) EditorSceneManager.SaveScene(scene);
         AssetDatabase.Refresh();
 
-        Debug.Log("Grass setup runner finished.");
+        Debug.Log("Energy UI runner finished.");
     }
 
     private static void DeleteMeta(string path)

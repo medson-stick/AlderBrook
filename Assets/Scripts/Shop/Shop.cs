@@ -45,10 +45,17 @@ public class Shop : MonoBehaviour, IInteractive
     // Sells one item from the player's inventory.
     public bool Sell(ItemData item)
     {
-        if (PlayerWallet.Instance == null || PlayerInventory.Instance == null) return false;
-        if (!PlayerInventory.Instance.RemoveItem(item, 1)) return false;
+        return Sell(item, 1);
+    }
 
-        PlayerWallet.Instance.AddMoney(item.sellPrice);
+    // Sells a whole stack or a specific amount from the player's inventory.
+    public bool Sell(ItemData item, int amount)
+    {
+        if (item == null || amount <= 0) return false;
+        if (PlayerWallet.Instance == null || PlayerInventory.Instance == null) return false;
+        if (!PlayerInventory.Instance.RemoveItem(item, amount)) return false;
+
+        PlayerWallet.Instance.AddMoney(item.sellPrice * amount);
         return true;
     }
 

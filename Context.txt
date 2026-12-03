@@ -1,5 +1,5 @@
 ALDERBROOK - PROJECT CONTEXT
-Last updated: 2026-12-02 (grass Ground painted; hoe now tills grass cells)
+Last updated: 2026-12-02 (shift-click sells whole shop stack)
 
 ====================================================================
 0. HOW TO MAINTAIN THIS FILE (READ FIRST)
@@ -94,8 +94,9 @@ Click item then click slot - alternative click-to-move
 - Ground is the "base map": paint it once and do not repaint it for
   farming. It now holds the grass. Tilling and watering only swap tiles
   on FarmSoil, exactly how Stardew overlays a dirt/tilled texture on top
-  of the terrain. FarmGrid refuses to till a cell unless its Ground tile
-  is one of the configured grass tiles.
+  of the terrain. FarmGrid refuses to till a cell unless its FarmSoil
+  tile is an untilled soil tile, so the FarmSoil overlay marks the
+  farmable area.
 - Crops are spawned GameObjects above the soil (not painted tiles) so
   they can use the IInteractive system and later Y-sort against the
   player. Each crop object is created/removed by FarmGrid.
@@ -162,18 +163,20 @@ Click item then click slot - alternative click-to-move
         FarmSoil tilemap + FarmCrops root + FarmGrid object, creates
         Tile assets (SoilUntilled/SoilTilled/SoilWatered), then wires
         PlayerToolController.farmGrid.
-        Grass ground setup (2026-12-02): slices a 4x4 block of 32px
-        tiles out of Assets/Sprites/TempGrass.png, creates Grass_0..15
-        Tile assets, paints the empty Ground cells (x -15..15,
-        y -12..12), and wires FarmGrid.groundTilemap +
-        FarmGrid.tillableGroundTiles. SetupAndSave() is the batch-mode
-        entry point that opens SampleScene and saves it.
-    Grass hoeing (2026-12-02):
-        FarmGrid.CanTill checks Ground for a configured grass tile, so
-        the hoe only tills grass (not paths/water/empty cells). Ground
-        remains painted; tilled/watered soil is drawn on FarmSoil above
-        it, matching Stardew. FarmGrid.groundTilemap and
-        tillableGroundTiles are serialized and set by the setup menu.
+        Grass ground setup (2026-12-02): loads the prepared Grass_0..15
+        Tile assets (originally made from TempGrass.png) and paints the
+        empty Ground cells (x -15..15, y -12..12) for the base grass.
+        SetupAndSave() is the batch-mode entry point that opens
+        SampleScene and saves it.
+    Hoeing (2026-12-02):
+        FarmGrid.CanTill checks the FarmSoil tile at the cell and returns
+        true for any FarmSoil tile that is not SoilTilled or SoilWatered.
+        Normally that is SoilUntilled; duplicate/embedded untilled tile
+        versions are also accepted. Grass and other Ground tiles are not
+        hoeable by themselves. Tilling replaces the untilled tile with
+        SoilTilled, and watering swaps it to SoilWatered. FarmGrid also
+        falls back to GameObject.Find("FarmSoil") if its serialized
+        tilemap reference is missing.
     Soil decay (2026-12-02):
         At the start of a new day, every tilled cell that has no crop and
         was not watered has a 25% chance (FarmGrid.revertChance) to revert
@@ -211,6 +214,51 @@ Click item then click slot - alternative click-to-move
     Inventory-full fixes: added PlayerInventory.CanAddItem; Shop.Buy now
         checks capacity before spending money, and FarmGrid.Harvest
         refuses to destroy a crop if the inventory cannot hold it.
+    Shop UI (2026-12-02): rebuilt in SampleScene as a Stardew-style panel.
+        ShopUI shows a scrollable stock list at the top and the player's
+        3x10 inventory grid at the bottom. The 30 inventory slots are
+        scene-authored ShopInventorySlotUI objects. Clicking a sellable
+        slot sells one item; holding Shift sells the whole stack.
+        Shop.Sell(item, amount) removes the requested amount and pays
+        sellPrice * amount. Tools are grayed out and cannot be clicked.
+        ShopUI.CanSell rejects tools and items with no sell price.
+        Assets/Editor/ShopUISetup.cs rebuilds the panel (menu:
+        Tools > AlderBrook > Setup Shop UI). ShopRowUI now only builds
+        the buy rows; selling happens through the inventory grid.
+    UI sprites (2026-12-02):
+        Assets/Editor/UISpriteSetup.cs applies Assets/Sprites/
+        InventoryCell.png to all 40 InventorySlotUI slots, all 30
+        ShopInventorySlotUI slots, and the held-item cell. It applies
+        Assets/Sprites/UICanvasBackground.png to HotbarPanel,
+        InventoryPanel, ShopPanel, ShopScroll, and the shop's bottom
+        InventoryPanel. Slot tint colors are neutral white so the sprites
+        show; unsellable shop cells stay gray. It also creates ShopDim as
+        a full-screen dark overlay behind ShopPanel (wired to
+        ShopUI.screenOverlay) and applies InventoryCell to the ShopRow
+        buy button prefab and the shop CloseButton. Menu:
+        Tools > AlderBrook > Setup UI Sprites.
+    Energy (2026-12-02):
+        PlayerEnergy stores current/max energy (default 300/300), raises
+        onEnergyChanged, supports SpendEnergy/RestoreEnergy/SetEnergy, and
+        refills to max on GameEvents.NewDay. EnergyUI updates a vertical
+        fill Image and colors it green above 50%, yellow below 50%,
+        orange below 25%, and red below 15%. Assets/Editor/EnergyUISetup.cs
+        builds the scene-authored EnergyCanvas (sorting order 40) with
+        EnergyBar > Fill + Frame using Assets/Sprites/EnergyBar.png, fixed
+        to the bottom-left. The Frame draws on top so its transparent
+        center shows the fill.
+    Tool energy (2026-12-02):
+        ToolData.energyCost defaults to 5. PlayerToolController checks
+        energy before use and spends it only when UseOn succeeds. Seeds
+        are exempt. BasicToolData is the no-effect tool type used by the
+        Pickaxe and Axe; future fishing rods can use the same type.
+        Assets/Editor/ToolSetup.cs creates Pickaxe.asset/Axe.asset, sets
+        Hoe/Watering Can to 5, Turnip Seeds to 0, and appends the pickaxe
+        and axe to PlayerInventory.startingItems.
+    Low energy (2026-12-02):
+        PlayerEnergy.IsLowEnergy is true at 15% or less. PlayerController
+        multiplies movement speed by lowEnergySpeedMultiplier (default 0.5)
+        while low on energy; the value is exposed in the Inspector.
 
 ====================================================================
 7. CURRENT STATE (update this section every time the project changes)
@@ -244,18 +292,40 @@ Click item then click slot - alternative click-to-move
 - The yellow target-tile highlight works and follows the mouse cell while
   a tool is selected. Left Alt toggles it.
 - Ground is now painted with 775 grass cells (31x25, x -15..15,
-  y -12..12) using 16 Grass_0..15 Tile assets sliced from TempGrass.png.
-  MapBounds auto-fits to that painted Ground at runtime. Obstacles is
-  still EMPTY (water art not made yet).
-- Hoeing now requires a grass Ground tile: FarmGrid.CanTill checks
-  Ground against FarmGrid.tillableGroundTiles before adding soil, so
-  empty or future path/water cells cannot be tilled.
+  y -12..12) using the prepared Grass_0..15 Tile assets. MapBounds
+  auto-fits to that painted Ground at runtime. Obstacles is still EMPTY
+  (water art not made yet).
+- Hoeing now requires an untilled FarmSoil tile: FarmGrid.CanTill accepts
+  FarmSoil cells that are not already SoilTilled/SoilWatered (normally
+  SoilUntilled), so grass, paths, water, and empty Ground cells are not
+  hoeable unless the overlay is painted there.
 - Soil decay is live: empty, unwatered tilled cells have a 25% chance
   each new day to revert to SoilUntilled (FarmGrid.revertChance = 0.25).
-- Tilling fix: FarmGrid now auto-finds FarmSoil/Ground under the Grid if
-  those references are missing, and Till warns/fails if no FarmSoil
-  tilemap exists. If a live scene still looks stale, run
+- Tilling fix: FarmGrid auto-finds FarmSoil under the Grid if that
+  reference is missing, and Till warns/fails if no FarmSoil tilemap
+  exists. If a live scene still looks stale, run
   Tools > AlderBrook > Setup Farm Tilemap or reopen SampleScene.
+- Shop UI is now Stardew-style: ShopPanel has a scrollable stock list
+  (ShopScroll > Viewport > Content), money label, close button, and a
+  bottom InventoryPanel with 30 ShopInventorySlotUI slots. Selling is
+  click-based; Shift-click sells the whole stack. Tools are gray and
+  unclickable. ShopUI Canvas order is 30, with ShopDim behind it covering
+  the whole screen.
+- InventoryCell.png is on all hotbar/inventory/shop slots, the held cell,
+  the ShopRow buy buttons, and the shop CloseButton. UICanvasBackground.png
+  is on the hotbar panel, inventory panel, shop panel, shop scroll, and
+  shop inventory panel. Slot tints are neutral white; unsellable shop
+  slots remain gray. ShopDim (full-screen dark overlay) sits behind
+  ShopPanel, so the whole screen is covered while shopping.
+- Energy bar is built in the scene on EnergyCanvas (order 40), anchored
+  bottom-left at 24,24. EnergyBar > Fill (Filled vertical Image) + Frame
+  (EnergyBar.png). Player has a PlayerEnergy component (300/300); the bar
+  starts full and refills on sleep. Hoe, Watering Can, Pickaxe, and Axe
+  each spend 5 energy on a successful use; seeds cost 0. Pickaxe.asset
+  and Axe.asset are BasicToolData items added to the starting inventory.
+  Fishing rod is not added yet but can reuse BasicToolData with cost 5.
+- At 15% energy or less, PlayerController halves walking speed
+  (PlayerController.lowEnergySpeedMultiplier = 0.5).
 - NEXT CONCRETE STEP: paint Obstacles (water) when that art exists, or
   start replacing TempGrass with final grass/sidewalk tiles and add
   neighbor-aware soil borders.
@@ -268,35 +338,48 @@ Click item then click slot - alternative click-to-move
   as IReadOnlyList, added duplicate instance guards to
   FarmGrid/InventoryUI, and added null guards around crop spawning and
   shop rows. Deferred optimization work is tracked in Section 12.
+- Cheat-sheet compliance pass done 2026-12-02: removed the deprecated
+  TextureImporter.spritesheet path and simplified grass setup to load the
+  prepared Grass_0..15 Tile assets. FarmGrid auto-finds missing FarmSoil
+  tilemaps. No Canvas or UI is created by gameplay scripts; HUD, shop,
+  inventory, energy, and fade canvases remain authored in SampleScene.
+  Editor-only one-shot runners apply pending scene setups and delete
+  their sentinel afterward.
+- Final systems audit 2026-12-02: all scripts compile without errors or
+  warnings; new scripts use SerializeField/Header/Tooltip, Update vs
+  FixedUpdate, singleton/null guards, and short comments. ShopDim and
+  button sprites are scene/prefab-authored, and UI toggling is done by
+  ShopUI, not by runtime canvas construction.
 - The tile palette is created/ready. If it is missing, run
   Tools > AlderBrook > Create Tile Palette.
 
 ====================================================================
 8. TILE SPRITES / GROUND (grass is in; water + sidewalk still todo)
 ====================================================================
-- Grass is already wired: Tools > AlderBrook > Setup Farm Tilemap slices
-  TempGrass.png into Grass_0..15, paints Ground (31x25), and wires the
-  grass tiles into FarmGrid. Re-run it after changing TempGrass.png.
+- Grass is already wired: Tools > AlderBrook > Setup Farm Tilemap loads
+  the Grass_0..15 Tile assets, paints Ground (31x25), and wires them into
+  FarmGrid. The tiles were sliced from TempGrass once and are now normal
+  project assets; the setup does not reimport TempGrass or use any
+  deprecated importer API.
 - To swap in final art, replace the Grass_0..15 Tile assets (or edit the
-  grass setup) and keep them assigned to FarmGrid.tillableGroundTiles.
+  grass setup); the Ground tiles are cosmetic and do not control tilling.
 - Still todo: water and sidewalk art. When ready, drag the 32x32 PNGs
   into the AlderBrook palette, set the water Tile Collider Type = Grid,
-  paint water on Obstacles, and paint sidewalk on Ground. Sidewalk tiles
-  should NOT be added to FarmGrid.tillableGroundTiles, so they cannot be
-  hoed.
+  paint water on Obstacles, and paint sidewalk on Ground. Neither can be
+  hoed unless you intentionally paint an untilled soil tile on FarmSoil.
 - Press Play: MapBounds auto-fits its walls and the camera clamp to the
   painted Ground bounds.
 
-FARM SOIL LAYER (already set up and migrated: 20 cells):
+FARM SOIL LAYER:
 - FarmSoil holds untilled/tilled/watered soil and changes only when a
   tool is used, not when the base map is painted.
-- Tilling is gated by Ground: a cell must have a grass tile from
-  FarmGrid.tillableGroundTiles. The 20 pre-painted untilled soil cells
-  sit on top of grass and remain tillable.
+- Tilling is gated by FarmSoil: a cell must have an untilled soil tile
+  (normally SoilUntilled, not SoilTilled/SoilWatered). The overlay is the
+  farmable-area mask; Ground grass alone is not hoeable.
 - Neglected soil (no crop, not watered) has a 25% daily chance to turn
   back into the SoilUntilled tile and leave FarmGrid's cell dictionary.
-- To make more farmable ground later, just paint more grass onto Ground
-  (and optionally paint untilled soil onto FarmSoil for a visual plot).
+- To make more farmable ground later, paint more untilled soil cells onto
+  FarmSoil over the desired area.
 
 ====================================================================
 9. MULTI-SCENE PLAN
@@ -321,8 +404,8 @@ FARM SOIL LAYER (already set up and migrated: 20 cells):
 - Farm polish: save/load the FarmGrid cell dictionary per save slot;
   add neighbor-aware edge/corner soil tiles (Unity RuleTile is the
   common tool) so tilled patches get Stardew-style borders; add a hoe
-  "swing" cooldown and sound. Tilling is already restricted to grass via
-  FarmGrid.tillableGroundTiles.
+  "swing" cooldown and sound. Tilling is already restricted to untilled
+  FarmSoil cells.
 - Later: YSortDepth script + a Props root for tall obstacles; trees and
   rocks as IInteractive prefabs; mutated plant chances; fishing.
 - Reference: C:\G4g\AlderBrook\Video Game Scripting Cheat Sheet V6.txt
@@ -338,9 +421,15 @@ FARM SOIL LAYER (already set up and migrated: 20 cells):
     Farm logic: Assets/Scripts/Farming/FarmGrid.cs +
                 Assets/Scripts/Farming/FarmCropView.cs
     Tools: Assets/Scripts/Tools/FarmToolData.cs (Till/Water),
+           BasicToolData.cs (Pickaxe/Axe/future fishing rod),
            SeedItemData.cs, and abstract ToolData.cs.
+           Tool assets: HoeTool.asset, WateringCanTool.asset,
+           Pickaxe.asset, Axe.asset.
+    Energy: Assets/Scripts/Player/PlayerEnergy.cs +
+            Assets/Scripts/Core/EnergyUI.cs
 - Editor tools: Assets/Editor (MapHierarchySetup.cs,
-  TilePaletteSetup.cs, FarmTilemapSetup.cs).
+  TilePaletteSetup.cs, FarmTilemapSetup.cs, ShopUISetup.cs,
+  EnergyUISetup.cs, ToolSetup.cs).
 - Palette asset: Assets/Tilemaps/Palettes/AlderBrook.prefab
 - Tile assets:  Assets/Tilemaps/Tiles (soil tiles created by setup)
 - Scene:        Assets/Scenes/SampleScene.unity
@@ -379,8 +468,10 @@ FARM SOIL LAYER (already set up and migrated: 20 cells):
        repeating them during gameplay.
     3) Consider a dedicated crop tilemap or pooled sprite renderers if a
        very large farm makes many crop GameObjects expensive.
-    4) Remove per-frame Update work where an event can do the same job.
-    5) Catch up the DayManager clock with a while loop if low frame rates
+    4) The Grass_0..15 tiles still reference the large TempGrass texture;
+       replace them with final 32x32 grass sprites to cut texture memory.
+    5) Remove per-frame Update work where an event can do the same job.
+    6) Catch up the DayManager clock with a while loop if low frame rates
        ever make in-game minutes lag.
 - Priority 3 - project hygiene:
     1) Add assembly definitions and namespaces if the script count grows.

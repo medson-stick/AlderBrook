@@ -7,3 +7,8 @@ Tab - Open/close inventory
 Left Alt - Toggle the yellow target-tile highlight
 Drag item - Hold left mouse on an item and drop it on another slot to move/swap
 Click item then click slot - Alternative click-to-move
+Shop - Scroll the stock list; click a sellable inventory item to sell it
+Shop - Hold Shift and click an item to sell the entire stack
+Shop - Gray items cannot be sold (tools stay in the inventory)
+Tools - Hoe, watering can, pickaxe, and axe cost 5 energy per use
+Energy - At 15% energy or less, movement speed is halved

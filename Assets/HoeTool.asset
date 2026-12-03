@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: HoeTool
   m_EditorClassIdentifier: Assembly-CSharp::FarmToolData
   itemName: Hoe
-  description: 
   icon: {fileID: 21300000, guid: 6c685ca5ff81f0f448535e5cf8760213, type: 3}
   buyPrice: 0
   sellPrice: 0
+  energyCost: 5
   action: 0

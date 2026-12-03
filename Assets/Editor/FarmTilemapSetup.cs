@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -15,14 +16,9 @@ public static class FarmTilemapSetup
     private const string FarmSoilName = "FarmSoil";
     private const string FarmGridName = "FarmGrid";
     private const string CropsName = "FarmCrops";
-    private const string TempGrassPath = "Assets/Sprites/TempGrass.png";
     private const string FallbackGrassPath = "Assets/Sprites/Grass.png";
     private const string GrassName = "Grass";
-    private const int GrassTileSize = 32;
-    private const int GrassVariantColumns = 4;
-    private const int GrassVariantRows = 4;
-    private const int GrassStartX = 3072;
-    private const int GrassStartY = 3520;
+    private const int GrassTileCount = 16;
     private const int GroundMinX = -15;
     private const int GroundMaxX = 15;
     private const int GroundMinY = -12;
@@ -58,12 +54,12 @@ public static class FarmTilemapSetup
         FarmGrid farmGrid = GetOrCreateFarmGrid(grid, soil, untilledTile, tilledTile, wateredTile, crops);
 
         WireToolController(farmGrid);
-        SetupGrassGround(grid, farmGrid);
+        SetupGrassGround(grid);
 
         EditorSceneManager.MarkSceneDirty(scene);
         AssetDatabase.SaveAssets();
         Selection.activeGameObject = farmGrid.gameObject;
-        Debug.Log("Farm tilemap ready. Grass ground is painted, and till/water swap FarmSoil tiles.");
+        Debug.Log("Farm tilemap ready. Paint SoilUntilled on FarmSoil to mark hoeable cells.");
     }
 
     // Batch-mode entry point: opens the farm scene, runs setup, and saves it.
@@ -223,13 +219,13 @@ public static class FarmTilemapSetup
         return farmGrid;
     }
 
-    // Creates grass tiles and paints the Ground so the hoe has grass to till.
-    private static void SetupGrassGround(Grid grid, FarmGrid farmGrid)
+    // Loads grass tiles and paints the Ground base layer.
+    private static void SetupGrassGround(Grid grid)
     {
-        TileBase[] grassTiles = CreateOrLoadGrassTiles();
+        TileBase[] grassTiles = LoadGrassTiles();
         if (grassTiles == null || grassTiles.Length == 0)
         {
-            Debug.LogWarning("Grass setup skipped because no grass sprite could be loaded.");
+            Debug.LogWarning("Grass setup skipped because no grass tiles were found.");
             return;
         }
 
@@ -241,117 +237,29 @@ public static class FarmTilemapSetup
         }
 
         PaintGround(ground, grassTiles);
-        WireFarmGridGround(farmGrid, ground, grassTiles);
         EditorUtility.SetDirty(ground);
-        Debug.Log("Grass ground ready: Ground painted with " + grassTiles.Length + " grass tile variants.");
+        Debug.Log("Grass ground ready: Ground painted with " + grassTiles.Length + " grass tiles.");
     }
 
-    // Loads the TempGrass sprites and creates one Tile asset per variant.
-    private static TileBase[] CreateOrLoadGrassTiles()
+    // Loads the prepared Grass_0..15 tile assets, or builds one from Grass.png.
+    private static TileBase[] LoadGrassTiles()
     {
-        Sprite[] sprites = LoadTempGrassSprites();
-        if (sprites == null || sprites.Length == 0)
+        List<TileBase> tiles = new List<TileBase>();
+        for (int i = 0; i < GrassTileCount; i++)
         {
-            Sprite fallback = LoadSprite(FallbackGrassPath);
-            if (fallback == null) return null;
-            sprites = new[] { fallback };
+            string path = TileFolder + "/" + GrassName + "_" + i + ".asset";
+            Tile tile = AssetDatabase.LoadAssetAtPath<Tile>(path);
+            if (tile != null) tiles.Add(tile);
         }
 
-        TileBase[] tiles = new TileBase[sprites.Length];
-        for (int i = 0; i < sprites.Length; i++)
-        {
-            tiles[i] = CreateOrLoadGrassTile(GrassName + "_" + i, sprites[i]);
-        }
-        return tiles;
+        if (tiles.Count > 0) return tiles.ToArray();
+
+        Sprite fallback = LoadSprite(FallbackGrassPath);
+        if (fallback == null) return null;
+        return new TileBase[] { CreateOrLoadTile(GrassName, fallback) };
     }
 
-    // Creates the grass Tile asset once, then reuses it on later runs.
-    private static TileBase CreateOrLoadGrassTile(string name, Sprite sprite)
-    {
-        string path = TileFolder + "/" + name + ".asset";
-        Tile tile = AssetDatabase.LoadAssetAtPath<Tile>(path);
-
-        if (tile == null)
-        {
-            tile = ScriptableObject.CreateInstance<Tile>();
-            tile.name = name;
-            tile.sprite = sprite;
-            tile.colliderType = Tile.ColliderType.None;
-            AssetDatabase.CreateAsset(tile, path);
-            return tile;
-        }
-
-        if (tile.sprite != sprite)
-        {
-            tile.sprite = sprite;
-            tile.colliderType = Tile.ColliderType.None;
-            EditorUtility.SetDirty(tile);
-        }
-        return tile;
-    }
-
-    // Slices a small block out of TempGrass so it can repeat as 32px tiles.
-    private static Sprite[] LoadTempGrassSprites()
-    {
-        TextureImporter importer = AssetImporter.GetAtPath(TempGrassPath) as TextureImporter;
-        if (importer == null) return null;
-
-        int variantCount = GrassVariantColumns * GrassVariantRows;
-
-        importer.textureType = TextureImporterType.Sprite;
-        importer.spriteImportMode = SpriteImportMode.Multiple;
-        importer.spritePixelsPerUnit = GrassTileSize;
-        importer.filterMode = FilterMode.Point;
-        importer.textureCompression = TextureImporterCompression.Uncompressed;
-        importer.mipmapEnabled = false;
-        importer.maxTextureSize = 4096;
-
-        SpriteMetaData[] sheet = new SpriteMetaData[variantCount];
-        for (int row = 0; row < GrassVariantRows; row++)
-        {
-            for (int column = 0; column < GrassVariantColumns; column++)
-            {
-                int index = row * GrassVariantColumns + column;
-                sheet[index] = new SpriteMetaData
-                {
-                    name = GrassName + "_" + index,
-                    rect = new Rect(GrassStartX + column * GrassTileSize, GrassStartY + row * GrassTileSize, GrassTileSize, GrassTileSize),
-                    alignment = (int)SpriteAlignment.Center,
-                    pivot = new Vector2(0.5f, 0.5f)
-                };
-            }
-        }
-
-        importer.spritesheet = sheet;
-        importer.SaveAndReimport();
-
-        Sprite[] sprites = new Sprite[variantCount];
-        Object[] assets = AssetDatabase.LoadAllAssetsAtPath(TempGrassPath);
-        for (int i = 0; i < variantCount; i++)
-        {
-            string spriteName = GrassName + "_" + i;
-            foreach (Object asset in assets)
-            {
-                if (asset is Sprite sprite && sprite.name == spriteName)
-                {
-                    sprites[i] = sprite;
-                    break;
-                }
-            }
-        }
-
-        for (int i = 0; i < sprites.Length; i++)
-        {
-            if (sprites[i] == null)
-            {
-                Debug.LogWarning("Could not read grass sprite " + i + " from " + TempGrassPath + ".");
-                return null;
-            }
-        }
-        return sprites;
-    }
-
-    // Fills empty Ground cells with a deterministic mix of grass variants.
+    // Fills empty Ground cells with a simple repeating mix of grass variants.
     private static void PaintGround(Tilemap ground, TileBase[] grassTiles)
     {
         for (int x = GroundMinX; x <= GroundMaxX; x++)
@@ -361,33 +269,10 @@ public static class FarmTilemapSetup
                 Vector3Int cell = new Vector3Int(x, y, 0);
                 if (ground.GetTile(cell) != null) continue;
 
-                int hash = (x * 73856093) ^ (y * 19349663);
-                int variant = (hash & 0x7fffffff) % grassTiles.Length;
+                int variant = Mathf.Abs(x * 3 + y * 7) % grassTiles.Length;
                 ground.SetTile(cell, grassTiles[variant]);
             }
         }
-    }
-
-    // Tells FarmGrid which ground tiles count as tillable grass.
-    private static void WireFarmGridGround(FarmGrid farmGrid, Tilemap ground, TileBase[] grassTiles)
-    {
-        if (farmGrid == null) return;
-
-        SerializedObject serialized = new SerializedObject(farmGrid);
-        SetObjectReference(serialized, "groundTilemap", ground);
-
-        SerializedProperty tiles = serialized.FindProperty("tillableGroundTiles");
-        if (tiles != null)
-        {
-            tiles.arraySize = grassTiles.Length;
-            for (int i = 0; i < grassTiles.Length; i++)
-            {
-                tiles.GetArrayElementAtIndex(i).objectReferenceValue = grassTiles[i];
-            }
-        }
-
-        serialized.ApplyModifiedPropertiesWithoutUndo();
-        EditorUtility.SetDirty(farmGrid);
     }
 
     // Points the player's tool controller at the new grid.

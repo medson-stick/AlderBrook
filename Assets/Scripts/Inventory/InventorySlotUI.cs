@@ -21,8 +21,13 @@ public class InventorySlotUI : MonoBehaviour, IPointerClickHandler, IBeginDragHa
     [SerializeField] private Image selection;
 
     [Header("Colors")]
-    [SerializeField] private Color emptyColor = new Color(0.18f, 0.14f, 0.1f, 0.9f);
-    [SerializeField] private Color filledColor = new Color(0.32f, 0.26f, 0.18f, 0.95f);
+    [Tooltip("Background tint used when the slot is empty.")]
+    [SerializeField] private Color emptyColor = Color.white;
+
+    [Tooltip("Background tint used when the slot holds an item.")]
+    [SerializeField] private Color filledColor = Color.white;
+
+    [Tooltip("Color of the active hotbar slot highlight.")]
     [SerializeField] private Color selectionColor = new Color(1f, 0.87f, 0.4f, 0.9f);
 
     private InventoryUI inventoryUI;

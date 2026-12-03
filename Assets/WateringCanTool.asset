@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: WateringCanTool
   m_EditorClassIdentifier: Assembly-CSharp::FarmToolData
   itemName: Watering Can
-  description: 
   icon: {fileID: -7095016777491341981, guid: bce528f98017fcc4d8e3f0ab1d377c1e, type: 3}
   buyPrice: 0
   sellPrice: 0
+  energyCost: 5
   action: 1

@@ -111,7 +111,12 @@ public class PlayerToolController : MonoBehaviour
 
         if (!TryGetCellUnderMouse(out Vector3Int cell)) return;
         if (!IsCellInRange(cell)) return;
-        tool.UseOn(farmGrid, cell);
+
+        bool usesEnergy = !(tool is SeedItemData) && tool.energyCost > 0;
+        if (usesEnergy && PlayerEnergy.Instance != null && PlayerEnergy.Instance.CurrentEnergy < tool.energyCost) return;
+
+        if (!tool.UseOn(farmGrid, cell)) return;
+        if (usesEnergy && PlayerEnergy.Instance != null) PlayerEnergy.Instance.SpendEnergy(tool.energyCost);
     }
 
     // True when the target cell is close enough to the player to use a tool.

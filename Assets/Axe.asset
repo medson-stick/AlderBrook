@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: df136303ceed4eed959870e9f1fcf29c, type: 3}
+  m_Name: Axe
+  m_EditorClassIdentifier: Assembly-CSharp::BasicToolData
+  itemName: Axe
+  icon: {fileID: -5825250732961213246, guid: 15334f34c1364ab42a81dbd4e8f0e770, type: 3}
+  buyPrice: 0
+  sellPrice: 0
+  energyCost: 5
