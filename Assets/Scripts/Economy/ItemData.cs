@@ -17,4 +17,9 @@ public class ItemData : ScriptableObject
 
     [Tooltip("Money received when selling one of this item.")]
     public int sellPrice = 10;
+
+    [Header("Food")]
+    [Tooltip("Energy restored when eaten. 0 means the item cannot be eaten.")]
+    [Min(0)]
+    public int energyRestore;
 }

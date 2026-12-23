@@ -1,5 +1,5 @@
 ALDERBROOK - PROJECT CONTEXT
-Last updated: 2026-12-02 (final audit + asset folder cleanup)
+Last updated: 2026-12-22 (farm props, tool clearing, edible crops, Stardew-scale roadmap)
 
 ====================================================================
 0. HOW TO MAINTAIN THIS FILE (READ FIRST)
@@ -45,14 +45,23 @@ Last updated: 2026-12-02 (final audit + asset folder cleanup)
 2. CONTROLS (from Controls.txt)
 ====================================================================
 WASD - move
-Left click - till, water, and plant seeds (while inventory is closed)
-E - interact with objects and shops
+Left click - till, water, plant seeds, or pickaxe-untill soil (while inventory is closed)
+E - interact with objects, harvest crops, and open shops
 1-0 - select hotbar slot
 Mouse wheel - cycle hotbar
 Tab - open/close inventory
+Esc - open/close the pause menu
 Left Alt - toggle the yellow target-tile highlight
 Drag item - hold left mouse on an item and drop it on another slot to swap
 Click item then click slot - alternative click-to-move
+Tools - a swing locks movement until the animation finishes and faces the target
+Pickaxe - destroys a planted crop but keeps the tilled soil; empty tilled soil reverts to dirt
+Eat - right-click an edible crop in the open inventory to restore energy (Turnip: +45)
+Scenes - arriving from another scene spawns just outside the destination shadow
+Title screen - Play starts a new game, Resume loads the last day-end save,
+Quit closes the game
+Pause menu - Resume closes the menu, Settings opens a master volume slider,
+Quit returns to the title screen
 
 ====================================================================
 3. TECH / PROJECT SETUP
@@ -73,7 +82,8 @@ Click item then click slot - alternative click-to-move
 - Camera: orthographic, size 5, offset (0,0,-10), SmoothDamp follow.
 - Layers: 3 Player, 4 Water, 6 World, 7 Interactable, 8 Ground,
   9 Entities, 10 SceneTransition (also 0 Default, 5 UI).
-- Active scene today: Assets/Scenes/FarmScene.unity (the farm).
+- Scenes: Assets/Scenes/TitleScene.unity (build start), FarmScene.unity
+  (the farm), Clearing.unity (shop/town area).
 
 ====================================================================
 4. THE "INFINITE WORLD" PROBLEM
@@ -95,7 +105,8 @@ Click item then click slot - alternative click-to-move
   sprite + BoxCollider2D trigger) on layer 10 SceneTransition, not a
   tilemap layer. Shadows also act as arrival spawn points: the trigger
   passes the target scene name through SceneTransitionState, and the
-  destination shadow moves the Player to its spawnOffset position.
+  destination shadow moves the Player just outside its own edge (the
+  spawnOffset.x sign picks the side) and turns them inward.
 - Time is continuous across scene changes: DayManager persists with
   DontDestroyOnLoad and re-finds the fade/player references after each
   load. Scene transitions do not reset the day or clock.
@@ -107,9 +118,10 @@ Click item then click slot - alternative click-to-move
   scene UI/camera scripts re-find the persistent Player after loading.
 - HUDCanvas, InventoryCanvas, ShopUI, EnergyCanvas, FadeCanvas, and
   EventSystem are persistent UI roots, so the HUD/energy/hotbar/shop/fade
-  and UI input survive into Clearing. CameraFollow2D re-finds the
-  persistent Player if a scene reload destroys its target, fixing the
-  camera staying at map center.
+  and UI input survive into Clearing. CameraFollow2D follows
+  PlayerController.Instance, switches off a destroyed scene copy, and
+  snaps to the player after each scene load so the camera never stays at
+  the old scene position.
 - Scene transitions fade out before loading and fade back in afterward via
   the persistent DayManager + ScreenFader; player input is disabled during
   the fade.
@@ -174,7 +186,7 @@ Click item then click slot - alternative click-to-move
 - Tile-based farming (Stardew-style), added 2026-11-29:
     Assets/Scripts/Farming/FarmGrid.cs
         Owns all farm state in Dictionary<Vector3Int, FarmCell>.
-        Till/Water/Plant/Harvest, per-day growth, and swapping the
+        Till/Water/Untill/Plant/Harvest, per-day growth, and swapping the
         FarmSoil tile (tilled <-> watered). Spawns crop GameObjects.
     Assets/Scripts/Farming/FarmCropView.cs
         SpriteRenderer + trigger + IInteractive for one crop object.
@@ -201,9 +213,10 @@ Click item then click slot - alternative click-to-move
         added to Build Settings.
         Spawn handoff: entering a shadow stores SceneTransitionState.
         NextSpawnId = targetSceneName, then loads the scene. On arrival,
-        the matching shadow (spawnId = its scene name) moves the Player to
-        its position + spawnOffset. FarmScene spawns at -2.5 x; Clearing
-        spawns at +2.5 x. Clearing needs a Player for its spawn point.
+        the matching shadow (spawnId = its scene name) spawns the Player
+        just outside the shadow's collider edge on the spawnOffset.x side.
+        FarmScene spawns left of its shadow; Clearing spawns right of its
+        shadow. Clearing needs a Player for its spawn point.
     Time continuity (2026-12-02):
         DayManager is DontDestroyOnLoad and subscribes to
         SceneManager.sceneLoaded to re-find ScreenFader/PlayerController in
@@ -239,10 +252,12 @@ Click item then click slot - alternative click-to-move
         reloaded scenes destroy themselves, so HUD/day/time, energy bar,
         hotbar/inventory, shop, fades, and UI input continue in Clearing too.
         ShopUI is also a singleton so the scene Shop can find the persistent
-        UI. CameraFollow2D re-finds PlayerController.Instance in LateUpdate if
-        a scene load leaves its target destroyed, and SceneTransitionTrigger
-        moves PlayerController.Instance so the persistent Player reaches the
-        destination spawn.
+        UI. CameraFollow2D tracks PlayerController.Instance, switches off a
+        destroyed scene copy, and snaps to the player on sceneLoaded. The
+        LateUpdate path only compares the cached target against the
+        persistent singleton, so it does not search the scene every frame.
+        SceneTransitionTrigger moves PlayerController.Instance so the
+        persistent Player reaches the destination spawn.
     FarmSoil repair (2026-12-02):
         FarmSoil cells were pointing at an empty/missing Tile asset and
         rendered pink. They were rebound to the real
@@ -288,7 +303,7 @@ Click item then click slot - alternative click-to-move
         inventory/shop is open, or the cell is out of range. Left Alt
         toggles it on and off.
     Tools simplification: HoeTool and WateringCanTool were merged into
-        Assets/Scripts/Tools/FarmToolData.cs (enum FarmAction Till/Water).
+        Assets/Scripts/Tools/FarmToolData.cs (enum FarmAction Till/Water/Untill).
         HoeTool.asset and WateringCanTool.asset now use FarmToolData with
         action 0 and 1; their asset GUIDs did not change, so the scene's
         starting inventory still points at the correct items.
@@ -339,27 +354,107 @@ Click item then click slot - alternative click-to-move
         EnergyBar > Fill + Frame using Assets/Sprites/EnergyBar.png, fixed
         to the bottom-left. The Frame draws on top so its transparent
         center shows the fill.
-    Tool energy (2026-12-02):
+    Tool energy (2026-12-02, updated 2026-12-22):
         ToolData.energyCost defaults to 5. PlayerToolController checks
         energy before use and spends it only when UseOn succeeds. Seeds
         are exempt. BasicToolData is the no-effect tool type used by the
-        Pickaxe and Axe; future fishing rods can use the same type.
-        Assets/Editor/ToolSetup.cs creates Pickaxe.asset/Axe.asset, sets
-        Hoe/Watering Can to 5, Turnip Seeds to 0, and appends the pickaxe
-        and axe to PlayerInventory.startingItems.
+        Axe; future fishing rods can use the same type. The Pickaxe is a
+        FarmToolData with the Untill action (added 2026-12-22).
+        Assets/Editor/ToolSetup.cs creates Pickaxe.asset as FarmToolData
+        (Untill) and Axe.asset as BasicToolData, sets Hoe/Watering Can to
+        5, Turnip Seeds to 0, and appends the pickaxe and axe to
+        PlayerInventory.startingItems.
     Low energy (2026-12-02):
         PlayerEnergy.IsLowEnergy is true at 15% or less. PlayerController
         multiplies movement speed by lowEnergySpeedMultiplier (default 0.5)
         while low on energy; the value is exposed in the Inspector.
+    Title screen (2026-12-03):
+        Assets/Scenes/TitleScene.unity is the first build scene. Its
+        TitleCanvas is scene-authored with a TempGrass tiled background,
+        a big "AlderBrook" TMP title at the top middle, and Play, Resume,
+        and Quit buttons at the bottom middle using InventoryCell.png.
+        TitleMenu wires the buttons. Play starts a new game, Resume loads
+        the saved game (grayed out when no save exists), Quit exits.
+        Assets/Editor/TitleSceneSetup.cs rebuilds the scene and adds it
+        to Build Settings at index 0. Scene-local Camera and EventSystem
+        (InputSystemUIInputModule) are included.
+    Pause menu (2026-12-03):
+        PauseCanvas lives in FarmScene and is a PersistentUI root, so it
+        survives into Clearing. Esc toggles it on and off. The large
+        centered PausePanel uses UICanvasBackground.png, covers most but
+        not all of the screen, and has Resume, Settings, and Quit buttons
+        using InventoryCell.png. Settings opens a sub-panel with a master
+        volume slider (AudioListener.volume) and a Back button. PauseMenu
+        sets Time.timeScale = 0, disables PlayerController input, and
+        restores both on resume. Esc is ignored while the shop has time
+        frozen. Quit calls SaveManager.QuitToTitle(), which clears the
+        PersistentUI registry, destroys persistent UI/player/day-manager
+        objects, and loads TitleScene. Assets/Editor/PauseMenuSetup.cs
+        rebuilds it.
+    Day-end save (2026-12-03):
+        Assets/Scripts/Core/SaveManager.cs is a DontDestroyOnLoad
+        singleton created in TitleScene and FarmScene. It subscribes to
+        GameEvents.NewDay in OnEnable and starts SaveAfterNewDay, which
+        waits one frame so crop growth and the energy refill finish, then
+        writes the save. Every day end (bed sleep or 2:00 AM pass out)
+        saves: day/hour/minute, money, energy, inventory stacks with slot
+        indices, player position, and the farm cells with crop ids,
+        growth, and watered flag. This keeps DayManager free of direct
+        save code and uses the existing event system. The file is
+        alderbrook_save.json in
+        Application.persistentDataPath. Resume clears the in-memory
+        FarmStateStore, restores it from the file, loads FarmScene, and
+        applies the values one frame after the scene starts. Item and
+        crop assets are resolved through SaveManager's catalog lists,
+        filled by SaveManagerSetup from Assets/Data.
+        Current limitation: Resume always loads FarmScene. Farm cells fall
+        back to the last in-memory FarmScene state when the day ends in
+        Clearing, but the player position is only written when the day
+        ends in FarmScene. This avoids restoring into Clearing, which
+        still has no authored Player/DayManager of its own. The save is
+        one slot, not a slot list, and stamina depletion does not end the
+        day by itself; the current day-end triggers are sleeping and the
+        2:00 AM pass out.
 
 ====================================================================
 7. CURRENT STATE (update this section every time the project changes)
 ====================================================================
-- OVERALL STATE: playable farm prototype in FarmScene. Movement,
+- OVERALL STATE: playable farm prototype in FarmScene with a title
+  screen, pause menu, and one-slot day-end save. Movement,
   grass-till/watering/planting/harvesting, shop, bed/day cycle,
-  inventory, and hotbar exist. Scene travel and mutated plants are not
-  built yet.
-- Hierarchy in FarmScene (saved 2026-12-02):
+  inventory, and hotbar exist. Scene travel exists between FarmScene and
+  Clearing; mutated plants are not built yet.
+- Optimization/audit pass 2026-12-22: every runtime system was reviewed
+  (movement, interaction, farming, inventory, shop, energy, day/time,
+  saves, scene transitions, UI). Only low-risk, behavior-preserving
+  changes landed (Section 6). Priority-1 scalability work (crop
+  prefab/pooling, shop row reuse, per-slot inventory refresh) remains
+  deferred in Section 12.
+- Tool/spawn pass 2026-12-22: arrivals now spawn just outside the
+  destination SceneTransitionShadow (measured from the shadow and player
+  colliders) and face inward. Tool use now plays a swing animation with
+  the selected tool's icon, locks movement for the swing, and faces the
+  aim point. The Pickaxe destroys a planted crop but leaves the tilled
+  soil, or reverts empty tilled soil to dirt. Edible crops (Turnip, +45
+  energy) are eaten with a right-click in the open inventory and are
+  refused at full energy. Verified with Unity's Roslyn compiler:
+  Assembly-CSharp and Assembly-CSharp-Editor both compiled with exit code
+  0. The open Unity editor still needs a focus/refresh to import the
+  updated item/tool assets, prop sprites, and new scripts, then run
+  Tools > AlderBrook > Setup Farm Props once.
+- Temporary farm props (2026-12-22): five placeholder prop prefabs
+  (rock, rubble, tree, log, weed) scatter on FarmScene through
+  FarmPropSpawner. Rocks/rubble need the pickaxe, trees/logs need the
+  axe, and weeds need the hoe. Props block movement, take multiple
+  hits, and their cleared cells persist for the session and in the
+  day-end save. The seeded spawner avoids soil, player/bed/shop/
+  transition cells, waits one frame for arrival spawns, and is ready to
+  be swapped for the later world generator. Run
+  Tools > AlderBrook > Setup Farm Props once to create the prefabs and
+  the scene spawner; after that, edit art by dragging 32x32 (PPU 32)
+  sprites onto the prefab SpriteRenderers. Y-sort and resource drops are
+  still TODO.
+- Hierarchy in FarmScene (saved 2026-12-03):
       Grid
         Ground    -> Tilemap + TilemapRenderer, order -20, 31x25 GRASS
         Obstacles -> Tilemap + collider setup, order -15, EMPTY
@@ -369,6 +464,31 @@ Click item then click slot - alternative click-to-move
       SceneTransitionShadow -> shadow sprite trigger, layer 10, targets Clearing
       MapBounds   -> camera clamp target
       Main Camera -> CameraFollow2D wired to Player + MapBounds
+      PauseCanvas -> PauseMenu + PersistentUI, sorting order 80 (hidden at start)
+      SaveManager -> persistent SaveManager with item/crop catalogs
+      FarmPropSpawner -> seeded farm-debris scatterer (added by
+                         Tools > AlderBrook > Setup Farm Props)
+- CameraFollow2D uses PlayerController.Instance as the source of truth.
+  It snaps once after a scene load (after the destination shadow moves
+  the persistent Player) and then SmoothDamps normally. This keeps the
+  camera consistent in FarmScene and Clearing even though each scene has
+  its own camera and the authored Player copy is destroyed on arrival.
+- TitleScene (saved 2026-12-03): TitleCanvas (TempGrass background,
+  AlderBrook TMP title, Play/Resume/Quit InventoryCell buttons),
+  TitleMenu, SaveManager with catalogs, Main Camera, and EventSystem.
+  It is first in Build Settings, so a build starts on the title screen.
+- Pause menu: PauseCanvas has PauseDim, PausePanel (UICanvasBackground,
+  1200x760 centered), PauseTitle, Resume/Settings/Quit buttons, and a
+  SettingsPanel with a master volume slider and Back button. PauseDim,
+  PausePanel, and SettingsPanel are inactive while playing and are
+  toggled only by PauseMenu, so the pause canvas cannot block shop or
+  inventory clicks. Quit returns to TitleScene through
+  SaveManager.QuitToTitle; it does not write a new save, so Resume still
+  uses the last day-end file.
+- Save file: alderbrook_save.json in Application.persistentDataPath.
+  SaveManager listens to GameEvents.NewDay and writes one frame later,
+  after farm growth and energy refill. TitleScene Resume is interactable
+  only when the file exists. Play deletes the file first.
 - Clearing scene (saved 2026-12-02): run through Setup Farm Tilemap and
   has the same Grid > Ground (31x25 grass) / Obstacles / FarmSoil /
   FarmCrops structure, plus FarmGrid and MapBounds. It also has a
@@ -425,9 +545,12 @@ Click item then click slot - alternative click-to-move
 - Energy bar is built in the scene on EnergyCanvas (order 40), anchored
   bottom-left at 24,24. EnergyBar > Fill (Filled vertical Image) + Frame
   (EnergyBar.png). Player has a PlayerEnergy component (300/300); the bar
-  starts full and refills on sleep. Hoe, Watering Can, Pickaxe, and Axe
-  each spend 5 energy on a successful use; seeds cost 0. Pickaxe.asset
-  and Axe.asset are BasicToolData items added to the starting inventory.
+  starts full and refills on sleep. Hoe, Watering Can, and Axe each spend
+  5 energy on a successful use; the Pickaxe spends 5 when it destroys a
+  crop or untills a cell; seeds cost 0. Eating an edible crop restores
+  energy (Turnip +45) and is done with a right-click in the open
+  inventory. Pickaxe.asset is FarmToolData (Untill) and
+  Axe.asset is BasicToolData; both are added to the starting inventory.
   Fishing rod is not added yet but can reuse BasicToolData with cost 5.
 - At 15% energy or less, PlayerController halves walking speed
   (PlayerController.lowEnergySpeedMultiplier = 0.5).
@@ -435,7 +558,8 @@ Click item then click slot - alternative click-to-move
   start replacing TempGrass with final grass/sidewalk tiles and add
   neighbor-aware soil borders.
 - Cleanup is done: no legacy FarmPlot objects/scripts/prefab remain, and
-  the tools are now the single data-driven FarmToolData type (Till/Water)
+  the tools are now the single data-driven FarmToolData type
+  (Till/Water/Untill)
   plus SeedItemData.
 - Folder cleanup 2026-12-02: tool data moved to Assets/Data/Tools; item
   data moved to Assets/Data/Items; InputSystem_Actions moved to
@@ -444,13 +568,13 @@ Click item then click slot - alternative click-to-move
   WhiteSquare.png, PlayerIdleTemp 1.png -> PlayerIdleTemp.png, and
   SampleSceneProfile -> FarmSceneProfile. Scene hierarchies were already
   readable and were left intact.
-- Cheat-sheet compliance pass done 2026-11-29: added Header/Tooltip/Range
+- Code-style pass done 2026-11-29: added Header/Tooltip/Range
   attributes, kept method comments short and non-redundant, made
   internal-only members private, exposed inventory items and shop stock
   as IReadOnlyList, added duplicate instance guards to
   FarmGrid/InventoryUI, and added null guards around crop spawning and
   shop rows. Deferred optimization work is tracked in Section 12.
-- Cheat-sheet compliance pass done 2026-12-02: removed the deprecated
+- Code-style pass done 2026-12-02: removed the deprecated
   TextureImporter.spritesheet path and simplified grass setup to load the
   prepared Grass_0..15 Tile assets. FarmGrid auto-finds missing FarmSoil
   tilemaps. No Canvas or UI is created by gameplay scripts; HUD, shop,
@@ -462,6 +586,99 @@ Click item then click slot - alternative click-to-move
   FixedUpdate, singleton/null guards, and short comments. ShopDim and
   button sprites are scene/prefab-authored, and UI toggling is done by
   ShopUI, not by runtime canvas construction.
+- Code-style pass 2026-12-03: TitleMenu, PauseMenu, and
+  SaveManager use SerializeField/Header/Tooltip, duplicate-instance
+  guards, null guards around save data/catalogs, SceneManager.sceneLoaded
+  subscribe/unsubscribe, and short method comments. PauseMenu follows the
+  Section 12 pattern (Time.timeScale = 0, EventSystem selection) and
+  TitleScene/PauseCanvas are scene-authored by editor setup tools, not
+    built at runtime. Save/load uses simple JsonUtility data classes rather
+    than a serialization framework.
+- Final script audit 2026-12-03: SaveManager now listens to
+  GameEvents.NewDay (Section 18) instead of DayManager calling it
+  directly, keeps the Section 7/10 persistent-singleton and sceneLoaded
+  pattern, and serializes through DTO classes (Section 16). Redundant
+  one-line method comments were removed across the runtime scripts;
+  remaining comments explain behavior, timing, or state, not just the
+  method name. CameraFollow2D no longer searches for the player from
+  LateUpdate; it re-finds on sceneLoaded instead (Section 7 guidance).
+  ShopRowUI using order and missing PauseMenu tooltips were normalized.
+  Runtime and editor assemblies were compile-checked with Unity's Roslyn
+  compiler.
+- Optimization pass 2026-12-22: removed every reference to the retired
+  Video Game Scripting cheat sheet from this doc. Safe, behavior-preserving
+  cleanups: PlayerInteractor reuses a ContactFilter2D + Collider2D buffer
+  instead of allocating on each E press (uses triggers to match the
+  project's m_QueriesHitTriggers setting); FarmGrid caches the
+  Interactable layer index once instead of calling LayerMask.NameToLayer
+  per crop; InventoryUI only updates the held-item visual while a stack
+  is being dragged; DayManager catches up multiple clock minutes per frame
+  with a bounded while loop and freezes the clock during day/scene
+  transitions. No prefab, scene, data asset, public API, or serialized
+  field was changed. Runtime + editor assemblies compile cleanly in Unity
+  6000.3.19f1.
+- Tool use + scene spawn pass 2026-12-22:
+    Scene transitions: SceneTransitionTrigger no longer uses the raw
+    spawnOffset distance. On arrival it measures the shadow collider and
+    the player collider, then spawns the player just outside the shadow
+    edge on the side set by the spawnOffset.x sign, plus spawnClearance
+    (default 0.25), and turns the player to face into the map. Existing
+    serialized spawnOffset values (±2.5) still work because only the sign
+    is used. This fixes arrivals appearing ~2.5 units away from the
+    Clearing/FarmScene shadow.
+    Tool swings: PlayerToolController has swingDuration (0.35s),
+    swingRadius, swingIconScale, and swingSortingOrder. Starting a swing
+    shows the selected tool's icon and sweeps it in an arc around the
+    player. PlayerController.SetMovementLocked stops movement while the
+    swing plays but keeps reading OnMove so holding a direction resumes
+    walking immediately afterward. PlayerController.FaceDirection turns
+    the player toward the aim point.
+    Pickaxe: FarmToolData now has FarmAction.Untill. FarmGrid.Untill
+    destroys a planted crop (removing its crop view but leaving the cell
+    tilled, and watered if it was watered); on an empty tilled cell it
+    reverts the soil to SoilUntilled. Pickaxe.asset was converted in
+    place (same GUID) from BasicToolData to FarmToolData with action 2,
+    so the scene's starting inventory reference is unchanged.
+    Hoe/watering can/axe still cost 5 energy on success; the pickaxe
+    spends 5 when it destroys a crop or untills a cell.
+    Food: ItemData.energyRestore marks an item as edible (0 = not
+    edible). Turnip is set to 45 energy (Stardew turnip value).
+    InventoryUI.HandleSlotClicked now receives the mouse button; right-
+    clicking a slot while the inventory is open consumes one item via
+    PlayerInventory.RemoveFromSlot and calls PlayerEnergy.RestoreEnergy.
+    Eating is refused at full energy, and right-click never starts a drag
+    so it cannot pick up or swap a stack.
+- Temporary farm props + scatterer 2026-12-22:
+    Art: Assets/Sprites/Props has placeholder FarmRock, FarmRubble,
+    FarmTree, FarmLog, and FarmWeed PNGs. All are 32x32 with PPU 32,
+    point filtering, and a 0.5/0.5 pivot so a replacement 32x32 sprite
+    lines up on one tile.
+    FarmProp (Assets/Scripts/Farming/FarmProp.cs): solid obstacle on the
+    World layer, requiredTool (ToolKind), hitsToClear, optional
+    dropItem/dropAmount, spawnWeight, and a short squash animation on
+    each hit. Clearing adds the optional drop when the inventory can hold
+    it, records the cell in FarmPropStateStore, and destroys the prop.
+    FarmPropSpawner (Assets/Scripts/Farming/FarmPropSpawner.cs): waits one
+    frame (so arrival spawn moves finish), then scatters spawnCount (18)
+    prefabs with a seeded System.Random over the RectInt spawn area
+    (-14,-11,29,23). It avoids FarmSoil, cleared cells, the player/bed/
+    shop/transition cells, and any collider already in the target cell.
+    Context menus: Spawn Props and Respawn Props (Play mode only).
+    PlayerToolController checks FarmProp before FarmGrid on left-click;
+    the matching tool spends energy and applies one hit, wrong tools do
+    nothing. ToolData now has ToolKind; Hoe/Watering Can/Pickaxe/Axe/
+    Turnip Seeds assets are tagged 1/2/3/4/5.
+    SaveManager adds SaveData.clearedProps and restores them before
+    FarmScene loads, so cleared rubble stays cleared across days.
+    Setup: Assets/Editor/FarmPropSetup.cs, menu
+    Tools > AlderBrook > Setup Farm Props, creates the five prefabs in
+    Assets/Prefab/Props (32x32 sprite, World layer, 0.9x0.9 collider,
+    sorting order 2) and adds/wires a FarmPropSpawner in FarmScene.
+    To change art: put a 32x32 sprite in Assets/Sprites/Props (the
+    FarmPropSpriteImporter asset postprocessor forces Single/32 PPU/
+    Point/Center), then open a prefab in Assets/Prefab/Props and drag
+    that sprite onto its SpriteRenderer Sprite field. The collider and
+    spawner continue to work unchanged.
 - The tile palette is created/ready. If it is missing, run
   Tools > AlderBrook > Create Tile Palette.
 
@@ -496,7 +713,7 @@ FARM SOIL LAYER:
 ====================================================================
 9. MULTI-SCENE PLAN
 ====================================================================
-- Scene flow: farm -> town -> (optional) fishing beach.
+- Scene flow: title -> farm -> town -> (optional) fishing beach.
 - Reuse the same AlderBrook tile palette in every scene (tiles live in
   Assets/Tilemaps/Tiles, palette in Assets/Tilemaps/Palettes).
 - In each new scene, run Tools > AlderBrook > Setup Map Hierarchy so that
@@ -511,15 +728,22 @@ FARM SOIL LAYER:
   Trigger in each scene. It creates SceneTransitionShadow, sets the
   destination scene, sets the arrival spawnOffset, and adds
   FarmScene/Clearing to Build Settings. Move or resize the shadow object
-  to match the exit area. Arrival spawns use the destination shadow.
+  to match the exit area. Arrival spawns land just outside the destination
+  shadow edge and face inward.
 - DayManager persists across scene loads, so the date/clock continue
   rather than resetting when moving FarmScene <-> Clearing.
 - The Player persists too; the destination shadow moves the same Player
   (with inventory/energy/wallet) into the new scene.
 - HUDCanvas/InventoryCanvas/ShopUI/EnergyCanvas/FadeCanvas/EventSystem
   are persistent UI roots, so the HUD and menus work in every scene.
+- TitleScene is build index 0. Play/Resume both load FarmScene; the pause
+  menu (PauseCanvas) is persistent from FarmScene and follows the player
+  into Clearing.
 - FarmStateStore keeps per-scene farm cells in memory across scene loads;
   tilled/watered soil and planted crop views return when the scene reloads.
+- FarmPropStateStore does the same for cleared farm props; FarmPropSpawner
+  currently runs in FarmScene only. Copy the spawner to other scenes when
+  their terrain/art is ready, or replace it with the later world-gen pass.
 
 ====================================================================
 10. OPTIONAL / NEXT STEPS
@@ -527,18 +751,15 @@ FARM SOIL LAYER:
 - Immediate: make/bring in sidewalk and water tiles; paint Obstacles
   with water in FarmScene. Grass Ground already auto-fits MapBounds.
 - Optional: add a Pixel Perfect Camera (PPU 32) per scene for crisp
-  pixel art (cheat sheet Section 8).
-- Farm polish: save/load the FarmGrid cell dictionary per save slot;
-  add neighbor-aware edge/corner soil tiles (Unity RuleTile is the
-  common tool) so tilled patches get Stardew-style borders; add a hoe
-  "swing" cooldown and sound. Tilling is already restricted to untilled
+  pixel art.
+- Farm polish: add multiple save slots and restore farm/player position
+  in scenes beyond FarmScene; add neighbor-aware edge/corner soil tiles
+  (Unity RuleTile is the common tool) so tilled patches get
+  Stardew-style borders; add tool swing sound effects (the swing lock and
+  arc animation are done). Tilling is already restricted to untilled
   FarmSoil cells.
-- Later: YSortDepth script + a Props root for tall obstacles; trees and
-  rocks as IInteractive prefabs; mutated plant chances; fishing.
-- Reference: C:\G4g\AlderBrook\Video Game Scripting Cheat Sheet V6.txt
-    Section 3  - colliders, static Rigidbody, layer collision matrix.
-    Section 8  - SmoothDamp camera follow, Pixel Perfect Camera.
-    Section 11 - Y-sort depth trick (sortingOrder = FloorToInt(-y * 10)).
+- Later: YSortDepth script for props/player/buildings; more prop types;
+  resource drops (wood/stone/fiber); mutated plant chances; fishing.
 
 ====================================================================
 11. KEY FILE LOCATIONS
@@ -548,36 +769,54 @@ FARM SOIL LAYER:
     Farm logic: Assets/Scripts/Farming/FarmGrid.cs +
                 Assets/Scripts/Farming/FarmCropView.cs +
                 Assets/Scripts/Farming/FarmStateStore.cs
-    Tools: Assets/Scripts/Tools/FarmToolData.cs (Till/Water),
-           BasicToolData.cs (Pickaxe/Axe/future fishing rod),
+    Props/world gen: Assets/Scripts/Farming/FarmProp.cs +
+                Assets/Scripts/Farming/FarmPropSpawner.cs +
+                Assets/Scripts/Farming/FarmPropStateStore.cs.
+                Art: Assets/Sprites/Props; prefabs: Assets/Prefab/Props;
+                setup: Assets/Editor/FarmPropSetup.cs.
+    Tools: Assets/Scripts/Tools/FarmToolData.cs (Till/Water/Untill),
+           BasicToolData.cs (Axe/future fishing rod),
            SeedItemData.cs, and abstract ToolData.cs.
            Tool assets: Assets/Data/Tools/HoeTool.asset,
-           WateringCanTool.asset, Pickaxe.asset, Axe.asset.
-           Item assets: Assets/Data/Items/Turnip.asset, TurnipSeeds.asset.
+           WateringCanTool.asset, Pickaxe.asset (FarmToolData/Untill),
+           Axe.asset (BasicToolData).
+           Item assets: Assets/Data/Items/Turnip.asset (edible +45
+           energy), TurnipSeeds.asset.
+    Food/eating: Assets/Scripts/Economy/ItemData.cs (energyRestore),
+           Assets/Scripts/Inventory/InventoryUI.cs (right-click eat),
+           Assets/Scripts/Economy/PlayerInventory.cs (RemoveFromSlot).
     Energy: Assets/Scripts/Player/PlayerEnergy.cs +
             Assets/Scripts/Core/EnergyUI.cs
-    Scene exit: Assets/Scripts/Core/SceneTransitionTrigger.cs
+    Scene exit/spawn: Assets/Scripts/Core/SceneTransitionTrigger.cs
+    Player movement/tool use: Assets/Scripts/Player/PlayerController.cs +
+            Assets/Scripts/Player/PlayerToolController.cs
+    Title menu: Assets/Scripts/Core/TitleMenu.cs
+    Pause menu: Assets/Scripts/Core/PauseMenu.cs
+    Save/load: Assets/Scripts/Core/SaveManager.cs (SavedItemStack,
+    SavedFarmCell, SavedFarmProp, SaveData, QuitToTitle cleanup)
 - Editor tools: Assets/Editor (MapHierarchySetup.cs,
   TilePaletteSetup.cs, FarmTilemapSetup.cs, ShopUISetup.cs,
   EnergyUISetup.cs, ToolSetup.cs, UISpriteSetup.cs,
-  SceneTransitionSetup.cs, PersistentUISetup.cs).
+  SceneTransitionSetup.cs, PersistentUISetup.cs, TitleSceneSetup.cs,
+  PauseMenuSetup.cs, SaveManagerSetup.cs, FarmPropSetup.cs,
+  FarmPropSpriteImporter.cs, MenuSetupPipeline.cs).
 - Palette asset: Assets/Tilemaps/Palettes/AlderBrook.prefab
 - Tile assets:  Assets/Tilemaps/Tiles (soil tiles created by setup)
-- Scenes:       Assets/Scenes/FarmScene.unity (active farm, no shop)
+- Scenes:       Assets/Scenes/TitleScene.unity (build index 0, title menu)
+                Assets/Scenes/FarmScene.unity (active farm, no shop)
                 Assets/Scenes/Clearing.unity (tilemap/grid + Shop/ShopUI)
 - Docs: Context.txt is the LIVING project doc and must be updated on
-  every change (overall function + current state). WriteUp.txt,
-  Controls.txt, and the cheat sheet are also in the project root
-  (C:\G4g\AlderBrook).
+  every change (overall function + current state). WriteUp.txt and
+  Controls.txt are also in the project root (C:\G4g\AlderBrook).
 
 ====================================================================
 12. FUTURE OPTIMIZATION / ARCHITECTURE PLAN (DEFERRED)
 ====================================================================
-- Status: the current systems deliberately use simple, readable,
-  cheat-sheet-style code. The items below are planned improvements, not
-  current defects. Do not pre-optimize before profiling or before the
-  prototype is content-complete. When an item is finished, update
-  Sections 6 and 7 too.
+- Status: the current systems deliberately use simple, readable code.
+  The items below are planned improvements, not current defects. Do not
+  pre-optimize before profiling or before the prototype is
+  content-complete. When an item is finished, update Sections 6 and 7
+  too.
 - Priority 1 - scalability and maintainability:
     1) Crops: replace FarmGrid's per-crop new GameObject/AddComponent
        with a FarmCropView prefab + Instantiate. Add pooling only if the
@@ -591,21 +830,85 @@ FARM SOIL LAYER:
        improves testability. Keep GameEvents for global day/time signals.
     5) Input: add Input System map switching and remapping for
        cross-platform/control-rebinding support.
-    6) Persistence: add save/load for FarmGrid cell data, inventory,
-       wallet, and day/time.
+    (6 - Persistence: completed. Save/load covers farm cells, inventory,
+    wallet, and day/time; see Section 6.)
 - Priority 2 - performance (only after Unity Profiler evidence):
-    1) PlayerInteractor: use ContactFilter2D/OverlapCircleNonAlloc to
-       remove the array allocation on each E press.
-    2) Cache LayerMask.NameToLayer and material lookups instead of
-       repeating them during gameplay.
-    3) Consider a dedicated crop tilemap or pooled sprite renderers if a
+    DONE 2026-12-22 (low-risk pass): PlayerInteractor now uses a cached
+    ContactFilter2D + Collider2D buffer for OverlapCircle, the
+    Interactable layer index is cached once in FarmGrid, InventoryUI only
+    updates the held-item visual while dragging, and DayManager catches
+    up multiple minutes per frame with a bounded while loop. Remaining:
+    1) Consider a dedicated crop tilemap or pooled sprite renderers if a
        very large farm makes many crop GameObjects expensive.
-    4) The Grass_0..15 tiles still reference the large TempGrass texture;
+    2) The Grass_0..15 tiles still reference the large TempGrass texture;
        replace them with final 32x32 grass sprites to cut texture memory.
-    5) Remove per-frame Update work where an event can do the same job.
-    6) Catch up the DayManager clock with a while loop if low frame rates
-       ever make in-game minutes lag.
+    3) Any further per-frame Update work should move behind events once
+       the Profiler shows it matters (the tool highlight still tracks the
+       mouse every frame by design).
 - Priority 3 - project hygiene:
     1) Add assembly definitions and namespaces if the script count grows.
     2) Add unit tests for inventory/economy/farm rules.
     3) Keep Context.txt current after every change.
+
+====================================================================
+13. LONG-TERM ROADMAP: STARDEW-SCALE GAME
+====================================================================
+- Goal: grow AlderBrook into a feature-complete life/farming sim while
+  keeping room for its unique twist (mutated crops, custom world-gen).
+  Stardew is a multi-year, multi-person game; use phases and vertical
+  slices instead of building every system at once.
+- Foundation rules (finish before content scale):
+    1) Data-driven content: ScriptableObject catalogs for items, crops,
+       tools, props, recipes, NPCs, dialogue, quests, and festivals.
+       Do not hard-code content lists in gameplay scripts.
+    2) Deterministic world generation: keep the seeded + cleared-cell
+       pattern from FarmPropSpawner. Generalize it to mine floors, beach
+       forage, weeds, and town decoration.
+    3) One versioned save schema: persist farm cells, props, inventory,
+       wallet, energy, day/time, NPC friendship/schedules, quests,
+       buildings, animals, world flags, and the active scene. Add
+       migration whenever fields change.
+    4) Area manager: Farm, Town, Mine, Beach, Interiors. Centralize
+       fades, arrival spawns, time continuity, and save points.
+    5) Shared Y-sort for player, tall props, trees, buildings, and NPCs.
+    6) Event channels + serialized references instead of Find/singleton
+       sprawl where systems need to communicate.
+    7) UI per feature: HUD, inventory, shop, crafting, quest log, map,
+       dialogue, and controller/gamepad support.
+    8) Tests and Profiler gates for inventory, economy, farming, world
+       generation, and save round-trips.
+- Phase 1 - Solid farm foundation (in progress):
+    Tools, swing lock, prop clearing, crop eating, deterministic props,
+    and prop save state exist. Next: resource items (wood/stone/fiber),
+    prop drops, a shipping bin, Y-sort, tool upgrades, and the first
+    farm building.
+- Phase 2 - Town vertical slice:
+    One town map, 3-5 NPCs with schedules/dialogue/gifts/friendship, a
+    general store, one quest, one festival, and a day-end summary.
+- Phase 3 - Mine, combat, fishing:
+    Seeded mine floors, health/weapons/monsters, ore drops, fishing rods,
+    and a fishing minigame with bait/tackle.
+- Phase 4 - Calendar, seasons, weather:
+    28-day seasons, season-locked crops, weather, birthdays, festivals,
+    greenhouse, and seasonal art swaps.
+- Phase 5 - Economy depth:
+    Crafting, cooking, artisan goods, shipping, animals, buildings,
+    upgrades, and backpack/tool progression.
+- Phase 6 - Social + narrative scale:
+    Full NPC cast, heart events, marriage/roommate, questlines,
+    collections, achievements, and the unique mutation storyline.
+- Phase 7 - Content + polish:
+    More crops/tools/locations, animation, audio, accessibility,
+    localization, controller remapping, performance, and builds.
+- Unique-mechanic guardrails:
+    Mutated crops and their energy/economy/social effects, AlderBrook's
+    own world-gen rules, and any custom tool/automation/economy twist
+    should be added as data + small systems on top of this foundation,
+    not by rewriting the core loops.
+- Immediate next steps:
+    1) Run Tools > AlderBrook > Setup Farm Props (creates the prefabs +
+       FarmPropSpawner in FarmScene).
+    2) Playtest clearing props, sleeping, and resuming the save.
+    3) Add Wood/Stone/Fiber items and assign them to prop drops.
+    4) Add a shared Y-sort component for props/player.
+    5) Extract FarmPropSpawner settings into a WorldGenProfile asset.

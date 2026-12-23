@@ -17,4 +17,5 @@ MonoBehaviour:
   buyPrice: 0
   sellPrice: 0
   energyCost: 5
+  kind: 2
   action: 1

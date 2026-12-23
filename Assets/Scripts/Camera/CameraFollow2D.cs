@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 // Smoothly follows a target with SmoothDamp, optionally clamped to the map bounds.
 public class CameraFollow2D : MonoBehaviour
@@ -20,6 +21,7 @@ public class CameraFollow2D : MonoBehaviour
 
     private Vector3 currentVelocity = Vector3.zero;
     private Camera cam;
+    private bool snapToTarget;
 
     // Caches the camera used for the bounds size.
     private void Awake()
@@ -27,17 +29,33 @@ public class CameraFollow2D : MonoBehaviour
         cam = GetComponent<Camera>();
     }
 
+    // Re-finds the player only when a scene loads, never every frame.
+    private void OnEnable()
+    {
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private void OnDisable()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+    }
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        EnsureTarget();
+        snapToTarget = true;
+    }
+
     // Finds the persistent player when the scene camera starts without one.
     private void Start()
     {
         EnsureTarget();
+        snapToTarget = true;
     }
 
-    // Finds the persistent player, preferring the surviving instance.
+    // Always prefers the surviving PlayerController over a scene copy.
     private void EnsureTarget()
     {
-        if (target != null) return;
-
         PlayerController player = PlayerController.Instance;
         if (player == null) player = FindFirstObjectByType<PlayerController>();
         if (player != null) target = player.transform;
@@ -46,7 +64,13 @@ public class CameraFollow2D : MonoBehaviour
     // Moves the camera after all normal updates.
     private void LateUpdate()
     {
-        if (target == null) EnsureTarget();
+        PlayerController player = PlayerController.Instance;
+        if (player != null && target != player.transform)
+        {
+            target = player.transform;
+            snapToTarget = true;
+        }
+
         if (target == null) return;
 
         Vector3 targetPosition = target.position + offset;
@@ -61,6 +85,15 @@ public class CameraFollow2D : MonoBehaviour
 
             targetPosition.x = ClampAxis(targetPosition.x, mapBounds.Min.x, mapBounds.Max.x, halfWidth);
             targetPosition.y = ClampAxis(targetPosition.y, mapBounds.Min.y, mapBounds.Max.y, halfHeight);
+        }
+
+        // Snap after a scene load so the camera never starts from the old scene position.
+        if (snapToTarget)
+        {
+            transform.position = targetPosition;
+            currentVelocity = Vector3.zero;
+            snapToTarget = false;
+            return;
         }
 
         transform.position = Vector3.SmoothDamp(transform.position, targetPosition, ref currentVelocity, smoothTime);

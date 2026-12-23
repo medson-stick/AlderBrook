@@ -16,8 +16,8 @@ public static class ToolSetup
     [MenuItem("Tools/AlderBrook/Setup Player Tools")]
     public static void Setup()
     {
-        BasicToolData pickaxe = CreateOrLoadTool(PickaxePath, "Pickaxe", PickaxeSpritePath);
-        BasicToolData axe = CreateOrLoadTool(AxePath, "Axe", AxeSpritePath);
+        FarmToolData pickaxe = CreateOrLoadFarmTool(PickaxePath, "Pickaxe", PickaxeSpritePath, FarmToolData.FarmAction.Untill);
+        BasicToolData axe = CreateOrLoadBasicTool(AxePath, "Axe", AxeSpritePath);
 
         SetEnergyCost("Assets/Data/Tools/HoeTool.asset", ToolEnergyCost);
         SetEnergyCost("Assets/Data/Tools/WateringCanTool.asset", ToolEnergyCost);
@@ -49,7 +49,7 @@ public static class ToolSetup
     }
 
     // Creates a basic tool asset once, then updates it on later runs.
-    private static BasicToolData CreateOrLoadTool(string path, string itemName, string spritePath)
+    private static BasicToolData CreateOrLoadBasicTool(string path, string itemName, string spritePath)
     {
         BasicToolData tool = AssetDatabase.LoadAssetAtPath<BasicToolData>(path);
         if (tool == null)
@@ -64,6 +64,34 @@ public static class ToolSetup
         tool.buyPrice = 0;
         tool.sellPrice = 0;
         tool.energyCost = ToolEnergyCost;
+        EditorUtility.SetDirty(tool);
+        return tool;
+    }
+
+    // Creates a farm tool asset once, then updates it and its farm action.
+    private static FarmToolData CreateOrLoadFarmTool(string path, string itemName, string spritePath, FarmToolData.FarmAction action)
+    {
+        FarmToolData tool = AssetDatabase.LoadAssetAtPath<FarmToolData>(path);
+        if (tool == null)
+        {
+            ToolData existing = AssetDatabase.LoadAssetAtPath<ToolData>(path);
+            if (existing != null)
+            {
+                Debug.LogWarning(path + " is not a FarmToolData; convert or delete it before running setup.", existing);
+                return null;
+            }
+
+            tool = ScriptableObject.CreateInstance<FarmToolData>();
+            tool.name = itemName;
+            AssetDatabase.CreateAsset(tool, path);
+        }
+
+        tool.itemName = itemName;
+        tool.icon = LoadSprite(spritePath);
+        tool.buyPrice = 0;
+        tool.sellPrice = 0;
+        tool.energyCost = ToolEnergyCost;
+        tool.action = action;
         EditorUtility.SetDirty(tool);
         return tool;
     }

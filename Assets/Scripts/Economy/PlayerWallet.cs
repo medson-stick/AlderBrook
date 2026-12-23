@@ -46,4 +46,11 @@ public class PlayerWallet : MonoBehaviour
         Money += amount;
         onMoneyChanged.Invoke(Money);
     }
+
+    // Sets the wallet directly when a saved game is restored.
+    public void SetMoney(int amount)
+    {
+        Money = Mathf.Max(0, amount);
+        onMoneyChanged.Invoke(Money);
+    }
 }

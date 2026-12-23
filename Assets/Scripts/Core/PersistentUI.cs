@@ -21,4 +21,11 @@ public class PersistentUI : MonoBehaviour
 
         DontDestroyOnLoad(gameObject);
     }
+
+    // Clears the saved ids when returning to the title screen so a new game
+    // can register its own persistent UI roots.
+    public static void ResetRegistry()
+    {
+        RegisteredIds.Clear();
+    }
 }

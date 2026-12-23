@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Tool with no special world action yet, such as a pickaxe, axe, or fishing rod.
+// Tool with no special world action yet, such as an axe or fishing rod.
 [CreateAssetMenu(fileName = "BasicTool", menuName = "AlderBrook/Tools/Basic Tool")]
 public class BasicToolData : ToolData
 {

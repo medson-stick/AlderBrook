@@ -12,6 +12,19 @@ public class PlayerInteractor : MonoBehaviour
     [Tooltip("Layers that can contain IInteractive objects.")]
     [SerializeField] private LayerMask interactableLayer;
 
+    // Reused overlap buffer so pressing E does not allocate every time.
+    private readonly Collider2D[] hits = new Collider2D[16];
+    private ContactFilter2D filter;
+
+    // Configures the reusable physics filter once.
+    private void Awake()
+    {
+        filter = new ContactFilter2D();
+        filter.useLayerMask = true;
+        filter.layerMask = interactableLayer;
+        filter.useTriggers = true;
+    }
+
     // Starts an interaction when the Interact action is pressed.
     public void OnInteract(InputValue value)
     {
@@ -23,13 +36,16 @@ public class PlayerInteractor : MonoBehaviour
     // Finds the closest interactable and triggers it.
     private void TryInteract()
     {
-        Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, interactRange, interactableLayer);
+        int hitCount = Physics2D.OverlapCircle(transform.position, interactRange, filter, hits);
 
         IInteractive closestInteractable = null;
         float closestDistance = float.MaxValue;
 
-        foreach (Collider2D hit in hits)
+        for (int i = 0; i < hitCount; i++)
         {
+            Collider2D hit = hits[i];
+            if (hit == null) continue;
+
             IInteractive interactable = hit.GetComponent<IInteractive>();
             if (interactable == null) continue;
 

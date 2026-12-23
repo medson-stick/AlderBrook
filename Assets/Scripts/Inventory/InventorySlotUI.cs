@@ -48,15 +48,16 @@ public class InventorySlotUI : MonoBehaviour, IPointerClickHandler, IBeginDragHa
         if (background != null) background.raycastTarget = clickable;
     }
 
-    // Click-to-move: pick up when nothing is held, otherwise place/swap.
+    // Left-click to pick up/place; right-click to eat an edible item.
     public void OnPointerClick(PointerEventData eventData)
     {
-        if (inventoryUI != null) inventoryUI.HandleSlotClicked(slotIndex);
+        if (inventoryUI != null) inventoryUI.HandleSlotClicked(slotIndex, eventData.button);
     }
 
-    // Drag-and-drop: pick up the stack when a drag starts.
+    // Drag-and-drop: pick up the stack when a left-click drag starts.
     public void OnBeginDrag(PointerEventData eventData)
     {
+        if (eventData.button != PointerEventData.InputButton.Left) return;
         if (inventoryUI != null) inventoryUI.BeginDrag(slotIndex);
     }
 
@@ -66,6 +67,7 @@ public class InventorySlotUI : MonoBehaviour, IPointerClickHandler, IBeginDragHa
     // Drag-and-drop: drop the held stack on whatever slot is under the cursor.
     public void OnEndDrag(PointerEventData eventData)
     {
+        if (eventData.button != PointerEventData.InputButton.Left) return;
         if (inventoryUI == null) return;
 
         InventorySlotUI target = null;

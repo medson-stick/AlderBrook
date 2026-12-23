@@ -45,6 +45,9 @@ public class DayManager : MonoBehaviour
     // Current day number, starting at startingDay.
     public int CurrentDay { get; private set; }
 
+    public int CurrentHour => currentHour;
+    public int CurrentMinute => currentMinute;
+
     private int currentHour;
     private int currentMinute;
     private float minuteTimer;
@@ -93,20 +96,35 @@ public class DayManager : MonoBehaviour
         GameEvents.TimeChanged.Invoke();
     }
 
+    // Restores the day and time from a save file.
+    public void RestoreTime(int day, int hour, int minute)
+    {
+        CurrentDay = Mathf.Max(1, day);
+        currentHour = Mathf.Clamp(hour, 0, 23);
+        currentMinute = Mathf.Clamp(minute, 0, 59);
+        minuteTimer = 0f;
+        GameEvents.TimeChanged.Invoke();
+    }
+
     // Advances the clock as real time passes.
     private void Update()
     {
         if (secondsPerGameMinute <= 0f) return;
+        if (isChangingDay || isSceneTransitioning) return;
 
         minuteTimer += Time.deltaTime;
-        if (minuteTimer < secondsPerGameMinute) return;
 
-        minuteTimer -= secondsPerGameMinute;
-        AddMinute();
+        // Catch up minutes if a frame was long enough to span more than one.
+        int guard = 0;
+        while (minuteTimer >= secondsPerGameMinute && guard++ < 1000)
+        {
+            minuteTimer -= secondsPerGameMinute;
+            if (!AddMinute()) break;
+        }
     }
 
-    // Adds one minute and rolls over hours and days.
-    private void AddMinute()
+    // Adds one minute and rolls over hours and days. Returns false when the day ends.
+    private bool AddMinute()
     {
         currentMinute++;
         if (currentMinute >= 60)
@@ -118,10 +136,11 @@ public class DayManager : MonoBehaviour
         if (currentHour >= dayEndHour)
         {
             StartNewDay(true);
-            return;
+            return false;
         }
 
         GameEvents.TimeChanged.Invoke();
+        return true;
     }
 
     // Starts the fade-out, advances the day, then fades back in.

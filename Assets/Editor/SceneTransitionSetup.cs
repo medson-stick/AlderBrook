@@ -120,11 +120,11 @@ public static class SceneTransitionSetup
         return new Vector3(13.5f, 0f, 0f);
     }
 
-    // Spawns the arriving player a little inward from the shadow edge.
+    // Arrival direction: the X sign picks which side of the shadow the player spawns on.
     private static Vector2 GetSpawnOffset(string sceneName)
     {
-        if (sceneName == "Clearing") return new Vector2(2.5f, 0f);
-        return new Vector2(-2.5f, 0f);
+        if (sceneName == "Clearing") return new Vector2(1f, 0f);
+        return new Vector2(-1f, 0f);
     }
 
     // Sets the destination scene for the shadow trigger.

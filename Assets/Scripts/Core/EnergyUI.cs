@@ -51,7 +51,6 @@ public class EnergyUI : MonoBehaviour
         if (playerEnergy != null) playerEnergy.onEnergyChanged.RemoveListener(UpdateEnergy);
     }
 
-    // Updates the fill amount and color for the current energy percentage.
     private void UpdateEnergy(int current, int max)
     {
         if (fillImage == null) return;

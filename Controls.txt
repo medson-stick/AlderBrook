@@ -1,14 +1,23 @@
 WASD - Movement
-Leftclick - Till, water, and plant seeds (while inventory is closed)
-E - Interact with objects and shops
+Leftclick - Till, water, plant seeds, or pickaxe-untill soil (while inventory is closed)
+E - Interact with objects, harvest crops, and open shops
 1-0 - Select hotbar slot
 Mouse wheel - Cycle hotbar
 Tab - Open/close inventory
+Esc - Open/close the pause menu
 Left Alt - Toggle the yellow target-tile highlight
 Drag item - Hold left mouse on an item and drop it on another slot to move/swap
 Click item then click slot - Alternative click-to-move
 Shop - Scroll the stock list; click a sellable inventory item to sell it
 Shop - Hold Shift and click an item to sell the entire stack
 Shop - Gray items cannot be sold (tools stay in the inventory)
-Tools - Hoe, watering can, pickaxe, and axe cost 5 energy per use
+Tools - A swing locks movement until the animation finishes; the player faces the target
+Pickaxe - Destroys a planted crop but keeps the tilled soil; empty tilled soil reverts to dirt
+Farm props - Axe clears trees/logs, pickaxe clears rocks/rubble, hoe clears weeds
+Farm props - Cleared props block movement until removed; each hit costs 5 energy
+Eat - Right-click an edible crop in the open inventory to restore energy (Turnip: +45)
+Tools - Hoe, watering can, and axe cost 5 energy on a successful use; pickaxe costs 5 when it untills or destroys a crop; seeds cost 0
 Energy - At 15% energy or less, movement speed is halved
+Scenes - Arriving from another scene spawns you just outside the destination transition shadow
+Title - Play starts a new game, Resume loads the last save, Quit exits
+Pause - Resume closes the menu, Settings opens the volume slider, Quit returns to title

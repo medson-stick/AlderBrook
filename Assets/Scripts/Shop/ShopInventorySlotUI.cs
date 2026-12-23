@@ -63,7 +63,6 @@ public class ShopInventorySlotUI : MonoBehaviour, IPointerClickHandler
         }
     }
 
-    // Sells one item from this slot when the player clicks it.
     public void OnPointerClick(PointerEventData eventData)
     {
         if (shopUI != null) shopUI.SellFromSlot(slotIndex);

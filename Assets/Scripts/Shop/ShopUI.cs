@@ -135,7 +135,6 @@ public class ShopUI : MonoBehaviour
         return true;
     }
 
-    // Rebuilds the scrollable stock list.
     private void RefreshStock()
     {
         if (shopContent == null || rowPrefab == null) return;

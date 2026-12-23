@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -95,6 +96,8 @@ public class InventoryUI : MonoBehaviour
 
     private void Update()
     {
+        // The held visual only needs per-frame work while a stack is being dragged.
+        if (heldStack == null) return;
         UpdateHeldVisual();
     }
 
@@ -134,10 +137,24 @@ public class InventoryUI : MonoBehaviour
         Refresh();
     }
 
-    // Click-to-move: pick up, place, or swap the clicked stack.
+    // Left-click: pick up, place, or swap the clicked stack.
     public void HandleSlotClicked(int index)
     {
-        if (!isOpen || PlayerInventory.Instance == null) return;
+        HandleSlotClicked(index, PointerEventData.InputButton.Left);
+    }
+
+    // Right-click an edible item to eat one and restore energy.
+    public void HandleSlotClicked(int index, PointerEventData.InputButton button)
+    {
+        if (PlayerInventory.Instance == null) return;
+
+        if (button == PointerEventData.InputButton.Right)
+        {
+            if (isOpen && heldStack == null) TryEat(index);
+            return;
+        }
+
+        if (!isOpen) return;
 
         if (heldStack == null)
         {
@@ -151,6 +168,22 @@ public class InventoryUI : MonoBehaviour
             PlaceHeldInto(index);
         }
 
+        Refresh();
+        UpdateHeldVisual();
+    }
+
+    // Eats one edible item from the slot and restores its energy value.
+    private void TryEat(int index)
+    {
+        ItemStack stack = PlayerInventory.Instance.GetStack(index);
+        if (stack == null || stack.item == null || stack.item.energyRestore <= 0) return;
+        if (PlayerEnergy.Instance == null) return;
+        if (PlayerEnergy.Instance.CurrentEnergy >= PlayerEnergy.Instance.MaxEnergy) return;
+
+        ItemData item = stack.item;
+        if (!PlayerInventory.Instance.RemoveFromSlot(index, 1)) return;
+
+        PlayerEnergy.Instance.RestoreEnergy(item.energyRestore);
         Refresh();
         UpdateHeldVisual();
     }
@@ -225,7 +258,6 @@ public class InventoryUI : MonoBehaviour
         }
     }
 
-    // Enables or disables mouse clicking/dragging on every slot.
     private void SetSlotsClickable(bool clickable)
     {
         if (hotbarSlots != null)

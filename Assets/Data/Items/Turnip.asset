@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: Turnip
   m_EditorClassIdentifier: Assembly-CSharp::CropData
   itemName: Turnip
-  description: 
   icon: {fileID: 21300000, guid: 8dcc188c12ba4e94b864af0d89e02cb7, type: 3}
   buyPrice: 0
   sellPrice: 25
+  energyRestore: 45
   growthStageSprites:
   - {fileID: 21300000, guid: 1543b30e74d600e4fb5e3a7066af8c84, type: 3}
   - {fileID: 21300000, guid: e0cb1f08de0b87d41931cf2cd8d19717, type: 3}

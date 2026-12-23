@@ -17,7 +17,6 @@ public static class FarmStateStore
     private static readonly Dictionary<string, List<FarmCellState>> states =
         new Dictionary<string, List<FarmCellState>>();
 
-    // Stores the farm state for one scene.
     public static void Save(string sceneName, List<FarmCellState> cells)
     {
         if (string.IsNullOrEmpty(sceneName)) return;
@@ -29,5 +28,11 @@ public static class FarmStateStore
     {
         if (string.IsNullOrEmpty(sceneName)) return null;
         return states.TryGetValue(sceneName, out List<FarmCellState> cells) ? cells : null;
+    }
+
+    // Clears all in-memory farm state when a new game starts.
+    public static void ClearAll()
+    {
+        states.Clear();
     }
 }

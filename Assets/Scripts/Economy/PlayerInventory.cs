@@ -76,6 +76,13 @@ public class PlayerInventory : MonoBehaviour
         onInventoryChanged.Invoke();
     }
 
+    // Empties every slot before a saved inventory is restored.
+    public void ClearAll()
+    {
+        for (int i = 0; i < slots.Length; i++) slots[i] = null;
+        onInventoryChanged.Invoke();
+    }
+
     // Returns the stack stored in a slot, or null when the slot is empty.
     public ItemStack GetStack(int index)
     {
@@ -83,7 +90,6 @@ public class PlayerInventory : MonoBehaviour
         return slots[index];
     }
 
-    // Returns the item stored in a slot, or null when the slot is empty.
     public ItemData GetItem(int index)
     {
         ItemStack stack = GetStack(index);
@@ -143,6 +149,22 @@ public class PlayerInventory : MonoBehaviour
             amount -= removed;
             if (stack.amount <= 0) slots[i] = null;
         }
+
+        onInventoryChanged.Invoke();
+        return true;
+    }
+
+    // Removes an amount from one specific slot, used for eating one item.
+    public bool RemoveFromSlot(int index, int amount)
+    {
+        if (amount <= 0) return false;
+        if (index < 0 || index >= slots.Length) return false;
+
+        ItemStack stack = slots[index];
+        if (stack == null || stack.item == null || stack.amount < amount) return false;
+
+        stack.amount -= amount;
+        if (stack.amount <= 0) slots[index] = null;
 
         onInventoryChanged.Invoke();
         return true;

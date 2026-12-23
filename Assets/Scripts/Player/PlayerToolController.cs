@@ -1,15 +1,27 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
-using TMPro;
 
-// Handles hotbar selection, tool use, and the target-cell highlight.
+// Handles hotbar selection, tool use, the swing animation, and the target-cell highlight.
 public class PlayerToolController : MonoBehaviour
 {
     [Header("References")]
+    [Tooltip("Optional label showing the active hotbar item.")]
     [SerializeField] private TMP_Text selectedToolText;
+
+    [Tooltip("Camera used to convert the mouse position into world space.")]
     [SerializeField] private Camera targetCamera;
+
+    [Tooltip("Farm grid used for tool actions. Found at runtime when left empty.")]
     [SerializeField] private FarmGrid farmGrid;
+
+    [Header("Farm Props")]
+    [Tooltip("Layers that contain clearable farm props.")]
+    [SerializeField] private LayerMask propLayer = 1 << 6;
+
+    private readonly Collider2D[] propHits = new Collider2D[4];
+    private ContactFilter2D propFilter;
 
     [Header("Tool Targeting")]
     [Tooltip("Active hotbar slot index.")]
@@ -29,8 +41,29 @@ public class PlayerToolController : MonoBehaviour
     [Tooltip("Sorting order of the highlight, above soil and below crops.")]
     [SerializeField] private int highlightSortingOrder = -5;
 
+    [Header("Tool Swing")]
+    [Tooltip("Seconds the swing animation plays. Movement is locked for this long.")]
+    [Range(0.1f, 1f)]
+    [SerializeField] private float swingDuration = 0.35f;
+
+    [Tooltip("Distance from the player the tool icon sweeps, in world units.")]
+    [Range(0.2f, 1.5f)]
+    [SerializeField] private float swingRadius = 0.65f;
+
+    [Tooltip("Scale applied to the tool icon during the swing.")]
+    [Range(0.5f, 6f)]
+    [SerializeField] private float swingIconScale = 2f;
+
+    [Tooltip("Sorting order of the swing icon, above the player.")]
+    [SerializeField] private int swingSortingOrder = 5;
+
     private SpriteRenderer highlightRenderer;
     private Material highlightMaterial;
+    private SpriteRenderer swingRenderer;
+    private bool isSwinging;
+    private float swingTimer;
+    private float swingSide = 1f;
+    private Vector3 swingPivotOffset;
 
     // Index of the currently selected hotbar slot.
     public int SelectedSlotIndex => selectedSlotIndex;
@@ -51,6 +84,18 @@ public class PlayerToolController : MonoBehaviour
         if (targetCamera == null) targetCamera = Camera.main;
         if (farmGrid == null) farmGrid = FarmGrid.Instance;
         CreateHighlight();
+        CreateSwingVisual();
+
+        if (propLayer.value == 0)
+        {
+            int worldLayer = LayerMask.NameToLayer("World");
+            if (worldLayer >= 0) propLayer = 1 << worldLayer;
+        }
+
+        propFilter = new ContactFilter2D();
+        propFilter.useLayerMask = true;
+        propFilter.layerMask = propLayer;
+        propFilter.useTriggers = true;
     }
 
     // Selects the starting hotbar slot.
@@ -68,6 +113,7 @@ public class PlayerToolController : MonoBehaviour
     private void OnDisable()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        if (isSwinging) EndSwing();
     }
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -85,7 +131,7 @@ public class PlayerToolController : MonoBehaviour
         return labelObject != null ? labelObject.GetComponent<TMP_Text>() : null;
     }
 
-    // Toggles the highlight with Left Alt and keeps it on the active cell.
+    // Toggles the highlight with Left Alt and updates the swing/highlight.
     private void Update()
     {
         if (Keyboard.current != null && Keyboard.current.leftAltKey.wasPressedThisFrame)
@@ -93,6 +139,7 @@ public class PlayerToolController : MonoBehaviour
             highlightEnabled = !highlightEnabled;
         }
 
+        if (isSwinging) UpdateSwing();
         UpdateHighlight();
     }
 
@@ -127,20 +174,33 @@ public class PlayerToolController : MonoBehaviour
         selectedToolText.text = item != null ? item.itemName : string.Empty;
     }
 
-    // Uses the tool on the farm cell under the mouse.
+    // Swings the selected tool and applies it to the farm cell under the mouse.
     private void UseSelectedTool()
     {
+        if (isSwinging) return;
+
         ToolData tool = SelectedTool;
         if (tool == null) return;
 
-        if (farmGrid == null) farmGrid = FarmGrid.Instance;
-        if (farmGrid == null || farmGrid.Grid == null) return;
-
-        if (!TryGetCellUnderMouse(out Vector3Int cell)) return;
-        if (!IsCellInRange(cell)) return;
-
         bool usesEnergy = !(tool is SeedItemData) && tool.energyCost > 0;
         if (usesEnergy && PlayerEnergy.Instance != null && PlayerEnergy.Instance.CurrentEnergy < tool.energyCost) return;
+
+        bool hasCell = TryGetCellUnderMouse(out Vector3Int cell);
+        Vector3 aimPoint = hasCell ? farmGrid.Grid.GetCellCenterWorld(cell) : GetMouseWorldPosition();
+        StartSwing(tool, aimPoint);
+
+        if (!hasCell) return;
+        if (!IsCellInRange(cell)) return;
+
+        FarmProp prop = FindPropAt(cell);
+        if (prop != null)
+        {
+            if (prop.TryHit(tool.kind) && usesEnergy && PlayerEnergy.Instance != null)
+            {
+                PlayerEnergy.Instance.SpendEnergy(tool.energyCost);
+            }
+            return;
+        }
 
         if (!tool.UseOn(farmGrid, cell)) return;
         if (usesEnergy && PlayerEnergy.Instance != null) PlayerEnergy.Instance.SpendEnergy(tool.energyCost);
@@ -155,20 +215,109 @@ public class PlayerToolController : MonoBehaviour
         return Vector2.Distance(transform.position, cellCenter) <= toolRange;
     }
 
+    // Finds a clearable prop under the target cell, if any.
+    private FarmProp FindPropAt(Vector3Int cell)
+    {
+        if (farmGrid == null || farmGrid.Grid == null) return null;
+
+        Vector3 center = farmGrid.Grid.GetCellCenterWorld(cell);
+        int count = Physics2D.OverlapBox(center, new Vector2(0.85f, 0.85f), 0f, propFilter, propHits);
+        for (int i = 0; i < count; i++)
+        {
+            if (propHits[i] == null) continue;
+
+            FarmProp prop = propHits[i].GetComponent<FarmProp>();
+            if (prop != null) return prop;
+        }
+        return null;
+    }
+
     // Converts the mouse position into a cell on the farm grid.
     private bool TryGetCellUnderMouse(out Vector3Int cell)
     {
         cell = default;
-        if (targetCamera == null) targetCamera = Camera.main;
         if (farmGrid == null) farmGrid = FarmGrid.Instance;
-        if (targetCamera == null || Mouse.current == null || farmGrid == null || farmGrid.Grid == null) return false;
+        if (farmGrid == null || farmGrid.Grid == null) return false;
+        if (targetCamera == null) targetCamera = Camera.main;
+        if (targetCamera == null || Mouse.current == null) return false;
+
+        cell = farmGrid.Grid.WorldToCell(GetMouseWorldPosition());
+        return true;
+    }
+
+    // Returns the mouse position in world space for tool aiming.
+    private Vector3 GetMouseWorldPosition()
+    {
+        if (targetCamera == null) targetCamera = Camera.main;
+        if (targetCamera == null || Mouse.current == null) return transform.position;
 
         Vector2 screenPosition = Mouse.current.position.ReadValue();
         Vector3 worldPosition = targetCamera.ScreenToWorldPoint(new Vector3(screenPosition.x, screenPosition.y, -targetCamera.transform.position.z));
         worldPosition.z = 0f;
+        return worldPosition;
+    }
 
-        cell = farmGrid.Grid.WorldToCell(worldPosition);
-        return true;
+    // Starts the swing animation and locks movement until it finishes.
+    private void StartSwing(ToolData tool, Vector3 aimPoint)
+    {
+        if (swingRenderer == null) return;
+
+        isSwinging = true;
+        swingTimer = swingDuration;
+        swingSide = aimPoint.x < transform.position.x ? -1f : 1f;
+
+        swingRenderer.sprite = tool.icon;
+        swingRenderer.enabled = swingRenderer.sprite != null;
+        swingRenderer.color = Color.white;
+        swingPivotOffset = tool.icon != null ? (Vector3)tool.icon.bounds.center * swingIconScale : Vector3.zero;
+
+        PlayerController player = PlayerController.Instance;
+        if (player != null)
+        {
+            player.SetMovementLocked(true);
+            player.FaceDirection(swingSide);
+        }
+    }
+
+    // Sweeps the tool icon in an arc and ends the swing when the timer runs out.
+    private void UpdateSwing()
+    {
+        swingTimer -= Time.deltaTime;
+        float progress = swingDuration <= 0f ? 1f : 1f - Mathf.Clamp01(swingTimer / swingDuration);
+
+        if (swingRenderer != null)
+        {
+            float sweep = Mathf.Lerp(70f, -70f, progress);
+            float angle = swingSide > 0f ? sweep : 180f - sweep;
+            float radians = angle * Mathf.Deg2Rad;
+            Quaternion rotation = Quaternion.Euler(0f, 0f, angle - 90f);
+
+            Vector3 arc = new Vector3(Mathf.Cos(radians), Mathf.Sin(radians), 0f) * swingRadius;
+            swingRenderer.transform.localPosition = arc + rotation * swingPivotOffset;
+            swingRenderer.transform.localRotation = rotation;
+
+            Color color = swingRenderer.color;
+            color.a = 1f - progress * progress;
+            swingRenderer.color = color;
+        }
+
+        if (swingTimer <= 0f) EndSwing();
+    }
+
+    // Hides the swing visual and gives movement back to the player.
+    private void EndSwing()
+    {
+        isSwinging = false;
+        swingTimer = 0f;
+
+        if (swingRenderer != null)
+        {
+            swingRenderer.enabled = false;
+            swingRenderer.color = Color.white;
+        }
+
+        PlayerController player = PlayerController.Instance;
+        if (player != null) player.SetMovementLocked(false);
     }
 
     // Creates the yellow outline used to show the active farm cell.
@@ -187,10 +336,24 @@ public class PlayerToolController : MonoBehaviour
         if (shader != null)
         {
             highlightMaterial = new Material(shader);
-            highlightRenderer.material = highlightMaterial;
+            highlightRenderer.sharedMaterial = highlightMaterial;
         }
 
         highlightRenderer.enabled = false;
+    }
+
+    // Creates the tool icon that sweeps during a swing. Hidden until needed.
+    private void CreateSwingVisual()
+    {
+        GameObject swingObject = new GameObject("ToolSwing");
+        swingObject.transform.SetParent(transform, false);
+        swingObject.transform.localScale = Vector3.one * swingIconScale;
+
+        swingRenderer = swingObject.AddComponent<SpriteRenderer>();
+        swingRenderer.sortingOrder = swingSortingOrder;
+        if (highlightMaterial != null) swingRenderer.sharedMaterial = highlightMaterial;
+        swingRenderer.color = Color.white;
+        swingRenderer.enabled = false;
     }
 
     // Builds a 32x32 outline sprite so the highlight frames one tile.
@@ -243,6 +406,11 @@ public class PlayerToolController : MonoBehaviour
     // Frees the runtime sprite and material created for the highlight.
     private void OnDestroy()
     {
+        if (isSwinging && PlayerController.Instance != null)
+        {
+            PlayerController.Instance.SetMovementLocked(false);
+        }
+
         if (highlightRenderer != null && highlightRenderer.sprite != null)
         {
             Destroy(highlightRenderer.sprite.texture);

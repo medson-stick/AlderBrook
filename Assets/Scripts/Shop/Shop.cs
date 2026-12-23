@@ -22,7 +22,6 @@ public class Shop : MonoBehaviour, IInteractive
     // Read-only list used by the shop UI.
     public IReadOnlyList<ShopStock> Stock => stock;
 
-    // Opens the shop UI when the player interacts.
     public void OnInteract()
     {
         if (shopUI == null) shopUI = ShopUI.Instance;
@@ -43,7 +42,6 @@ public class Shop : MonoBehaviour, IInteractive
         return true;
     }
 
-    // Sells one item from the player's inventory.
     public bool Sell(ItemData item)
     {
         return Sell(item, 1);
@@ -60,7 +58,6 @@ public class Shop : MonoBehaviour, IInteractive
         return true;
     }
 
-    // Finds the stock entry for an item.
     private ShopStock FindStock(ItemData item)
     {
         foreach (ShopStock entry in stock)

@@ -17,4 +17,5 @@ MonoBehaviour:
   buyPrice: 20
   sellPrice: 5
   energyCost: 0
+  kind: 5
   crop: {fileID: 11400000, guid: 99fdcd38332d9fe4cb6a0b65bffde10d, type: 2}

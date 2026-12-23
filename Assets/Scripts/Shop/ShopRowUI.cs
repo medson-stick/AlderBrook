@@ -1,6 +1,6 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
 
 // Controls one row in the shop list.
 public class ShopRowUI : MonoBehaviour
@@ -21,6 +21,7 @@ public class ShopRowUI : MonoBehaviour
     [Tooltip("Button that performs the buy or sell action.")]
     [SerializeField] private Button actionButton;
 
+    // Fills the row and hooks the buy button to this shop.
     public void SetupForBuy(Shop shop, ItemData item, ShopUI shopUI)
     {
         if (item == null) return;
@@ -37,6 +38,7 @@ public class ShopRowUI : MonoBehaviour
         });
     }
 
+    // Copies the item icon, name, and price into the row labels.
     private void SetDisplay(ItemData item, int price)
     {
         if (item == null) return;

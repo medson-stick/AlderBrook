@@ -1,11 +1,11 @@
 using UnityEngine;
 
-// Tool that tills or waters a farm cell.
+// Tool that tills, waters, or untills a farm cell.
 [CreateAssetMenu(fileName = "FarmTool", menuName = "AlderBrook/Tools/Farm Tool")]
 public class FarmToolData : ToolData
 {
     // Farm operation performed when this tool is used.
-    public enum FarmAction { Till, Water }
+    public enum FarmAction { Till, Water, Untill }
 
     [Header("Tool")]
     [Tooltip("Operation performed on the target farm cell.")]
@@ -20,6 +20,7 @@ public class FarmToolData : ToolData
         {
             case FarmAction.Till: return farm.Till(cell);
             case FarmAction.Water: return farm.Water(cell);
+            case FarmAction.Untill: return farm.Untill(cell);
             default: return false;
         }
     }

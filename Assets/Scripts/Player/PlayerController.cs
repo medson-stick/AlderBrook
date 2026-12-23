@@ -25,6 +25,7 @@ public class PlayerController : MonoBehaviour
     private Rigidbody2D rb;
     private PlayerInput playerInput;
     private Vector2 moveInput;
+    private bool movementLocked;
 
     // Caches the components and sets up physics.
     private void Awake()
@@ -46,16 +47,16 @@ public class PlayerController : MonoBehaviour
         rb.freezeRotation = true;
     }
 
-    // Reads movement input from the Input System.
     public void OnMove(InputValue value)
     {
+        // Keep reading input while locked so movement resumes if a key is still held.
         moveInput = value.Get<Vector2>();
     }
 
     // Moves the player and flips the sprite when moving left.
     private void FixedUpdate()
     {
-        Vector2 movement = moveInput.normalized;
+        Vector2 movement = movementLocked ? Vector2.zero : moveInput.normalized;
         float speed = moveSpeed;
 
         // Low energy makes the player walk slower.
@@ -72,12 +73,25 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    // Enables or disables player input.
     public void SetInputEnabled(bool isEnabled)
     {
         if (playerInput != null) playerInput.enabled = isEnabled;
         if (!isEnabled && rb != null) rb.linearVelocity = Vector2.zero;
         moveInput = Vector2.zero;
+    }
+
+    // Locks movement while a timed action such as a tool swing plays.
+    public void SetMovementLocked(bool locked)
+    {
+        movementLocked = locked;
+        if (locked && rb != null) rb.linearVelocity = Vector2.zero;
+    }
+
+    // Faces the player left or right from a horizontal direction.
+    public void FaceDirection(float horizontal)
+    {
+        if (spriteRenderer == null || Mathf.Abs(horizontal) < 0.01f) return;
+        spriteRenderer.flipX = horizontal < 0f;
     }
 
     // Stops the player when the script is disabled.

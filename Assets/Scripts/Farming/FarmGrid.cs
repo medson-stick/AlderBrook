@@ -45,6 +45,9 @@ public class FarmGrid : MonoBehaviour
     // All tilled cells, keyed by tilemap cell.
     private readonly Dictionary<Vector3Int, FarmCell> cells = new Dictionary<Vector3Int, FarmCell>();
 
+    // Cached layer index so spawning a crop never repeats the name lookup.
+    private int interactableLayer;
+
     // Single scene instance used by tools and crop views.
     public static FarmGrid Instance { get; private set; }
 
@@ -99,6 +102,7 @@ public class FarmGrid : MonoBehaviour
             Debug.LogWarning("FarmGrid has no FarmSoil tilemap. Run Tools > AlderBrook > Setup Farm Tilemap.", this);
         }
 
+        interactableLayer = LayerMask.NameToLayer("Interactable");
         LoadState();
     }
 
@@ -130,6 +134,12 @@ public class FarmGrid : MonoBehaviour
         string sceneName = gameObject.scene.name;
         if (string.IsNullOrEmpty(sceneName)) sceneName = SceneManager.GetActiveScene().name;
 
+        FarmStateStore.Save(sceneName, CreateSnapshot());
+    }
+
+    // Builds a copy of every farm cell, used by both scene saves and the save file.
+    public List<FarmCellState> CreateSnapshot()
+    {
         List<FarmCellState> saved = new List<FarmCellState>(cells.Count);
         foreach (KeyValuePair<Vector3Int, FarmCell> pair in cells)
         {
@@ -142,8 +152,7 @@ public class FarmGrid : MonoBehaviour
                 wateredToday = farmCell.wateredToday
             });
         }
-
-        FarmStateStore.Save(sceneName, saved);
+        return saved;
     }
 
     // Restores saved cells, soil tiles, and crop views after a scene loads.
@@ -190,6 +199,12 @@ public class FarmGrid : MonoBehaviour
         return IsUntilledSoil(cell);
     }
 
+    // True when the FarmSoil overlay has any tile on the cell.
+    public bool HasSoil(Vector3Int cell)
+    {
+        return soilTilemap != null && soilTilemap.GetTile(cell) != null;
+    }
+
     // Any FarmSoil tile that is not already tilled or watered counts as untilled.
     // This also accepts duplicate/embedded versions of the SoilUntilled tile.
     private bool IsUntilledSoil(Vector3Int cell)
@@ -233,6 +248,27 @@ public class FarmGrid : MonoBehaviour
 
         farmCell.wateredToday = true;
         RefreshSoil(cell);
+        return true;
+    }
+
+    // Clears a tilled cell. A planted crop is destroyed but the soil stays
+    // tilled; empty tilled soil reverts to regular dirt.
+    public bool Untill(Vector3Int cell)
+    {
+        if (!cells.TryGetValue(cell, out FarmCell farmCell)) return false;
+
+        if (farmCell.crop != null)
+        {
+            if (farmCell.view != null) Destroy(farmCell.view.gameObject);
+            farmCell.view = null;
+            farmCell.crop = null;
+            farmCell.daysGrown = 0;
+            RefreshSoil(cell);
+            return true;
+        }
+
+        cells.Remove(cell);
+        if (soilTilemap != null) soilTilemap.SetTile(cell, untilledTile);
         return true;
     }
 
@@ -328,7 +364,6 @@ public class FarmGrid : MonoBehaviour
         cropObject.transform.SetParent(cropRoot, false);
         cropObject.transform.position = grid.GetCellCenterWorld(cell);
 
-        int interactableLayer = LayerMask.NameToLayer("Interactable");
         if (interactableLayer >= 0) cropObject.layer = interactableLayer;
 
         SpriteRenderer spriteRenderer = cropObject.AddComponent<SpriteRenderer>();
